@@ -173,3 +173,15 @@ def test_published_average_is_separate_from_individual_languages(paper, question
     checked = check_units(scan, payload)
 
     assert len(select(paper, checked).rows) == (2 if expect_avg else 1)
+
+
+def test_training_language_also_counts_as_an_evaluation_language():
+    variables = {"a": Series(row="Alpha", group="en")}
+    scan = Scan(variables=variables, condition="a > 75", tables=["1"], columns=["fr", "de"])
+    payload = {"available_columns": ["en", "fr", "de"], "available_metrics": ["ACC"]}
+
+    with pytest.raises(ValueError, match="training language"):
+        check_units(scan, dict(payload, question="Для каких языков точность выше 75?"))
+
+    for question in ("Which languages except English score above 75?", "Check only the languages fr and de."):
+        assert check_units(scan, dict(payload, question=question)).columns == ["fr", "de"]

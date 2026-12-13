@@ -113,9 +113,12 @@ This tests reproducibility given the recorded interpretation. Review the formula
 
 On [16 questions from three papers](eval/README.md), the original agent answered **14/16** exactly. Direct DeepSeek V4 Pro answered **5/16** and direct Claude Opus 5.5 answered **15/16**. Checking metric labels and relative changes brought Atlas to 16/16 in three runs on the same questions. Claude reached 16/16 in both repeats. The evaluation is separate from the application.
 
+On [ten fresh questions about six other tables](eval/transfer/README.md), Atlas scored **9/10**, direct DeepSeek **3/10** and direct Claude **10/10**. The first-pass scores favor Claude. One correct Atlas verdict came from checking only one of two required bounds. The saved formulas made this visible. We added regression tests for the scope of each comparison.
+
 ```sh
 uv run python eval/check.py              # Score stored predictions offline
 uv run python eval/check.py --replay     # Download the papers and rerun saved formulas
+uv run python eval/check.py --transfer   # Score the ten additional questions
 uv run pytest -m "not live"              # Local tests, including Playwright
 uv run pytest                            # Also request public pages and publisher PDFs
 node --test harness/test.js              # Adapter checks with Node.js 22+

@@ -24,4 +24,6 @@ These examples show what the exact-match metric misses. It measures the returned
 
 The planner now separates individual results from aggregate columns, checks metric and split labels before a two-row comparison, and routes questions with three named rows through the expression interpreter. In [one rerun](results/scope-retest/atlas.json) it returned 10/10 exact answers. This is a regression test on familiar questions. The saved T07 decision omitted the English training column from the evaluation scope, which left the answer set unchanged. For T09 it selected Dev F1 and for T10 it checked both human baselines.
 
+We subsequently added a check for dropping the training language from a general evaluation question. A targeted T07 run evaluated all seven languages and returned the expected three results, including the two differences exactly equal to 0.3.
+
 Run `uv run python eval/check.py --transfer --replay` to download the papers and replay the recorded decisions. For a fresh model run use `uv run python eval/run.py atlas --transfer --output .atlas/transfer`. The other methods accept the same flag.
