@@ -172,6 +172,24 @@ def parse_row(text: str, width: int, descriptors: int = 0) -> tuple[str, list[st
     return label, scores
 
 
+def wrapped_label(data: list[Line], index: int) -> str:
+    """A two-line label can straddle a single row of scores in the PDF reading order."""
+    if not 0 < index < len(data) - 1:
+        return ""
+
+    before, scores, after = data[index - 1 : index + 2]
+    if not (before.y < scores.y < before.bottom and scores.y < after.y < scores.bottom):
+        return ""
+
+    if max(before.right, after.right) >= scores.x or abs(before.x - after.x) > 3:
+        return ""
+
+    if not re.fullmatch(r"\([^()]{1,60}\)", after.text):
+        return ""
+
+    return f"{before.text} {after.text}"
+
+
 def score(text: str) -> Decimal | None:
     return Decimal(text.rstrip("%")) if any(c.isdigit() for c in text) else None
 
@@ -237,6 +255,8 @@ def detect_tables(data: list[Line], page: int, width: float, height: float, *, h
                 break
 
             parsed = parse_row(line.text, len(sublabels or labels), descriptors)
+            if not parsed and not descriptors and (prefix := wrapped_label(data, i)):
+                parsed = parse_row(f"{prefix} {line.text}", len(sublabels or labels))
 
             if parsed:
                 label, values = parsed

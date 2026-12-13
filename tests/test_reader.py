@@ -77,6 +77,13 @@ async def test_xtreme_from_publisher(tmp_path):
     assert render_page(library.pdf(paper.id), 7).startswith(b"\x89PNG")
     assert {t.number for t in paper.tables if t.page == 6} == {"8", "9", "10", "11", "12"}
 
+    for number in ("8", "11", "13", "14", "15"):
+        table = next(t for t in paper.tables if t.number == number)
+        multi = next(row for row in table.rows if row.name == "Translate-train (multi-task)")
+        single = next(row for row in table.rows if row.name == "Translate-train")
+        assert multi.values != single.values
+        assert len(multi.boxes) == len(table.columns)
+
     claim = Claim(left="XLM-R", right="mBERT", tables=["13", "14", "15", "16", "17"], op=">=")
     result = verify(library.get(paper.id), claim)
     failures = [cell for cell in result.cells if not cell.passed]

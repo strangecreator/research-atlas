@@ -4,7 +4,6 @@ import json
 import asyncio
 import hashlib
 import argparse
-from pathlib import Path
 from statistics import median
 
 from atlas.schema import Claim
@@ -15,14 +14,10 @@ from atlas.sources import fetch_pdf
 
 from run import CASES, atlas_answer
 
-ROOT = Path(__file__).parent
-DATA = json.loads(CASES.read_text())
-QUESTIONS = {row["id"]: row for row in DATA["cases"]}
 
-
-async def originals():
+async def originals(sources):
     papers = {}
-    for name, spec in DATA["sources"].items():
+    for name, spec in sources.items():
         data, link = await fetch_pdf(spec["url"])
 
         if hashlib.sha256(data).hexdigest() != spec["sha256"]:
@@ -45,25 +40,27 @@ def replay(record, paper):
         raise ValueError(f"{record['case']} changed during replay.")
 
 
-def check(papers=None):
-    reports = sorted((ROOT / "results").glob("*/*.json"))
+def check(root, questions, papers=None):
+    reports = sorted((root / "results").glob("*/*.json"))
+    if not reports:
+        raise ValueError(f"No recorded runs in {root}.")
 
     for report in reports:
         rows = json.loads(report.read_text())
-        if len(rows) != len(QUESTIONS) or {row["case"] for row in rows} != QUESTIONS.keys():
+        if len(rows) != len(questions) or {row["case"] for row in rows} != questions.keys():
             raise ValueError(f"Incomplete run in {report}.")
 
         exact = 0
 
         for row in rows:
-            expected = QUESTIONS[row["case"]]
+            expected = questions[row["case"]]
             match = row["status"] == expected["status"] and row["ids"] == sorted(expected["ids"])
 
             if match != row["exact"]:
                 raise ValueError(f"Incorrect score for {row['case']} in {report}.")
 
             exact += match
-            if papers and row["method"] == "atlas":
+            if papers and row["method"] == "atlas" and row.get("decision"):
                 replay(row, papers[expected["paper"]])
 
         typical = median(row["seconds"] for row in rows)
@@ -73,5 +70,9 @@ def check(papers=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--replay", action="store_true", help="Download and parse the papers. Recompute each saved Atlas answer.")
+    parser.add_argument("--transfer", action="store_true", help="Check the follow-up set.")
     args = parser.parse_args()
-    check(asyncio.run(originals()) if args.replay else None)
+    root = CASES.parent / "transfer" if args.transfer else CASES.parent
+    dataset = json.loads((root / CASES.name).read_text())
+    questions = {row["id"]: row for row in dataset["cases"]}
+    check(root, questions, asyncio.run(originals(dataset["sources"])) if args.replay else None)

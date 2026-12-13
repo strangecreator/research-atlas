@@ -1,0 +1,187 @@
+{
+  "sources": {
+    "xtreme": {
+      "url": "https://proceedings.mlr.press/v119/hu20b/hu20b-supp.pdf",
+      "sha256": "0fd30b1eaa95089ef33d25a6885caea000dad9c2df0150d5bc180f6f8275194e",
+      "pages": {
+        "9": 6,
+        "11": 6,
+        "12": 6
+      }
+    },
+    "xlmr": {
+      "url": "https://aclanthology.org/2020.acl-main.747.pdf",
+      "sha256": "9ca6c11ff662675a30052e6fd6cf9d2bf2ef0a7105af71261033f4d3400df659",
+      "pages": {
+        "3": 8
+      }
+    },
+    "bert": {
+      "url": "https://aclanthology.org/N19-1423.pdf",
+      "sha256": "987545ffb087f1ece898142c403a516baeabeb70ce19089397fac6f7db12c3d4",
+      "pages": {
+        "3": 7,
+        "4": 7
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "T01",
+      "paper": "xtreme",
+      "tables": [
+        "9"
+      ],
+      "question": "Across both parts of Table 9, list every language where XLMR beats BERT by at least 20 accuracy points and XLM scores strictly below BERT.",
+      "status": "list",
+      "ids": [
+        "9:ar:ACC",
+        "9:bg:ACC",
+        "9:bn:ACC",
+        "9:el:ACC",
+        "9:et:ACC",
+        "9:fa:ACC",
+        "9:fi:ACC",
+        "9:he:ACC",
+        "9:hi:ACC",
+        "9:hu:ACC",
+        "9:id:ACC",
+        "9:kk:ACC",
+        "9:ko:ACC",
+        "9:mr:ACC",
+        "9:tl:ACC",
+        "9:tr:ACC"
+      ]
+    },
+    {
+      "id": "T02",
+      "paper": "xtreme",
+      "tables": [
+        "9"
+      ],
+      "question": "In Table 9, for which languages does XLMR reduce the error of XLM by at least 30% relative to XLM and exceed BERT by at least 15 points? Error is 100 minus accuracy.",
+      "status": "list",
+      "ids": [
+        "9:ar:ACC",
+        "9:bg:ACC",
+        "9:bn:ACC",
+        "9:el:ACC",
+        "9:et:ACC",
+        "9:fa:ACC",
+        "9:fi:ACC",
+        "9:he:ACC",
+        "9:hi:ACC",
+        "9:hu:ACC",
+        "9:id:ACC",
+        "9:ja:ACC",
+        "9:ka:ACC",
+        "9:kk:ACC",
+        "9:ko:ACC",
+        "9:ml:ACC",
+        "9:mr:ACC",
+        "9:tr:ACC"
+      ]
+    },
+    {
+      "id": "T03",
+      "paper": "xtreme",
+      "tables": [
+        "11"
+      ],
+      "question": "В таблице 11 для каких языков XLMR строго лучше Translate-train и строго хуже Translate-train (multi-task) по точности?",
+      "status": "list",
+      "ids": [
+        "11:de:ACC",
+        "11:es:ACC",
+        "11:fr:ACC",
+        "11:ja:ACC"
+      ]
+    },
+    {
+      "id": "T04",
+      "paper": "xtreme",
+      "tables": [
+        "11"
+      ],
+      "question": "In Table 11 does XLMR exceed mBERT by at least 2.7 points on every individual language?",
+      "status": "refuted",
+      "ids": [
+        "11:en:ACC"
+      ]
+    },
+    {
+      "id": "T05",
+      "paper": "xtreme",
+      "tables": [
+        "12"
+      ],
+      "question": "В таблице 12 XLMR строго превосходит MMTE по F1 на каждом языке?",
+      "status": "refuted",
+      "ids": [
+        "12:de:F1"
+      ]
+    },
+    {
+      "id": "T06",
+      "paper": "xlmr",
+      "tables": [
+        "3"
+      ],
+      "question": "For F1 in Table 3, in which languages is the gain from XLM-RBase to XLM-R larger than the gain from mBERT to XLM-RBase, with XLM-R beating mBERT?",
+      "status": "list",
+      "ids": [
+        "3:en:F1",
+        "3:es:F1",
+        "3:de:F1",
+        "3:zh:F1"
+      ]
+    },
+    {
+      "id": "T07",
+      "paper": "xlmr",
+      "tables": [
+        "3"
+      ],
+      "question": "Для каких языков в таблице 3 оценки XLM-RBase и XLM-15 по метрике EM отличаются по модулю не более чем на 0,3 пункта?",
+      "status": "list",
+      "ids": [
+        "3:es:EM",
+        "3:ar:EM",
+        "3:zh:EM"
+      ]
+    },
+    {
+      "id": "T08",
+      "paper": "bert",
+      "tables": [
+        "3"
+      ],
+      "question": "In Table 3, list every split and metric where BERT-LARGE (Single) is within 6.9 points of Human in absolute value.",
+      "status": "list",
+      "ids": [
+        "3:Test:EM",
+        "3:Test:F1"
+      ]
+    },
+    {
+      "id": "T09",
+      "paper": "bert",
+      "tables": [
+        "3"
+      ],
+      "question": "Верно ли, что в таблице 3 на Dev система #2 Single - nlnet уступает BERT-LARGE (Single) по F1?",
+      "status": "insufficient",
+      "ids": []
+    },
+    {
+      "id": "T10",
+      "paper": "bert",
+      "tables": [
+        "4"
+      ],
+      "question": "On the Test split in Table 4, does BERT-LARGE score higher than Human (expert) but lower than Human (5 annotations)?",
+      "status": "supported",
+      "ids": []
+    }
+  ]
+}

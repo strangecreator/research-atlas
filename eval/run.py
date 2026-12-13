@@ -115,14 +115,14 @@ def atlas_answer(turn: dict):
     return {"status": status, "ids": sorted(ids), "usage": turn["usage"], "decision": decision}
 
 
-async def run(method, jobs, folder):
+async def run(method, jobs, folder, cases=CASES):
     model = "anthropic/claude-opus-5.5" if method == "claude" else "deepseek-v4-pro"
     os.environ["ATLAS_MODEL"] = model
     config = Settings.load()
     config = replace(config, home=config.home / "evaluation", public_key="", secret_key="")
 
     agent = Agent(config)
-    dataset = json.loads(CASES.read_text())
+    dataset = json.loads(cases.read_text())
     papers = {}
     folder.mkdir(exist_ok=True, parents=True)
     file = folder / f"{method}.jsonl"
@@ -187,5 +187,7 @@ if __name__ == "__main__":
     parser.add_argument("method", choices=["atlas", "deepseek", "claude"])
     parser.add_argument("--jobs", type=int, default=2, choices=range(1, 5))
     parser.add_argument("--output", type=Path, default=Path(".atlas/results"))
+    parser.add_argument("--transfer", action="store_true", help="Use the ten follow-up questions on six different tables.")
     args = parser.parse_args()
-    asyncio.run(run(args.method, args.jobs, args.output))
+    cases = CASES.parent / "transfer" / CASES.name if args.transfer else CASES
+    asyncio.run(run(args.method, args.jobs, args.output, cases))
