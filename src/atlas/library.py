@@ -1,0 +1,103 @@
+"""Local, content-addressed documents and session history."""
+
+import json
+import hashlib
+import sqlite3
+from pathlib import Path
+from contextlib import closing, contextmanager
+
+from .schema import Paper
+from .pdf import parse_pdf
+
+
+class Library:
+    def __init__(self, path: Path):
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.path = path / "atlas.sqlite3"
+
+        with self.connect() as db:
+            db.executescript("""
+                PRAGMA journal_mode = WAL;
+                CREATE TABLE IF NOT EXISTS papers (
+                    id TEXT PRIMARY KEY, summary TEXT NOT NULL, content TEXT NOT NULL, pdf BLOB NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS sessions (
+                    id TEXT PRIMARY KEY, selected TEXT REFERENCES papers(id), updated REAL DEFAULT (unixepoch('subsec'))
+                );
+                CREATE TABLE IF NOT EXISTS turns (
+                    id INTEGER PRIMARY KEY, session TEXT NOT NULL REFERENCES sessions(id), data TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS turns_by_session ON turns(session, id);
+            """)
+
+    @contextmanager
+    def connect(self):
+        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
+            db.execute("PRAGMA foreign_keys=ON")
+            yield db
+
+    def add(self, data: bytes, source: str = "", title: str = "") -> Paper:
+        digest = hashlib.sha256(data).hexdigest()[:20]
+        previous = self.get(digest)
+
+        if previous:
+            return previous
+
+        paper = parse_pdf(data, source=source, title=title)
+
+        with self.connect() as db:
+            db.execute(
+                "INSERT OR IGNORE INTO papers(id, summary, content, pdf) VALUES (?, ?, ?, ?)",
+                (paper.id, json.dumps(paper.summary()), paper.model_dump_json(), data),
+            )
+
+        return paper
+
+    def summaries(self) -> list[dict]:
+        with self.connect() as db:
+            return [json.loads(row[0]) for row in db.execute("SELECT summary FROM papers ORDER BY rowid DESC")]
+
+    def get(self, paper_id: str) -> Paper | None:
+        with self.connect() as db:
+            row = db.execute("SELECT content FROM papers WHERE id=?", (paper_id,)).fetchone()
+
+        return Paper.model_validate_json(row[0]) if row else None
+
+    def pdf(self, paper_id: str) -> bytes | None:
+        with self.connect() as db:
+            row = db.execute("SELECT pdf FROM papers WHERE id=?", (paper_id,)).fetchone()
+
+        return row[0] if row else None
+
+    def select(self, session: str, paper_id: str | None):
+        with self.connect() as db:
+            db.execute(
+                """
+                INSERT INTO sessions(id, selected) VALUES (?, ?)
+                ON CONFLICT(id) DO UPDATE SET selected=excluded.selected, updated=unixepoch('subsec')
+            """,
+                (session, paper_id),
+            )
+
+    def selected(self, session: str) -> str | None:
+        with self.connect() as db:
+            row = db.execute("SELECT selected FROM sessions WHERE id=?", (session,)).fetchone()
+
+        return row[0] if row else None
+
+    def save_turn(self, session: str, turn: dict):
+        with self.connect() as db:
+            db.execute(
+                """
+                INSERT INTO sessions(id) VALUES (?)
+                ON CONFLICT(id) DO UPDATE SET updated=unixepoch('subsec')
+            """,
+                (session,),
+            )
+            db.execute("INSERT INTO turns(session, data) VALUES (?, ?)", (session, json.dumps(turn, ensure_ascii=False)))
+
+    def turns(self, session: str, limit: int = 30) -> list[dict]:
+        with self.connect() as db:
+            rows = db.execute("SELECT data FROM turns WHERE session=? ORDER BY id DESC LIMIT ?", (session, limit)).fetchall()
+
+        return [json.loads(row[0]) for row in reversed(rows)]

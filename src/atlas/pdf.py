@@ -1,0 +1,320 @@
+"""Read text and rectangular results from PDFs, retaining the original page coordinates."""
+
+import re
+import hashlib
+from io import BytesIO
+from threading import Lock
+from decimal import Decimal
+from typing import NamedTuple
+from unicodedata import normalize
+
+import pdfplumber
+import pypdfium2 as pdfium
+
+from .schema import key, Row, Paper, Table, Column, Section
+
+MAX_BYTES = 30 * 1024 * 1024
+MAX_PAGES = 100
+RENDER_LOCK = Lock()
+
+CAPTION = re.compile(r"^(?:Table|Таблица)\s*([SA]?\d+)\s*[:.]\s*(.+)", re.I)
+HEADER = re.compile(
+    r"^(?:model|lang(?:uage)?|method|system|architecture|approach|tasks?|encoder|model name|baseline|type|модель|метод)\.?\s+", re.I
+)
+LANGUAGES = re.compile(r"^(?:[a-z]{2,3} ){3,}(?:[a-z]{2,3}|avg)$")
+VALUE = r"(?:[+\-]?(?:\d+(?:\.\d+)?|\.\d+)%?|[-–—]+|N/A)"
+CELL = re.compile(rf"^{VALUE}(?:/{VALUE})?$", re.I)
+HEADLINE = re.compile(r"^(\d{1,2}(?:\.\d+){0,2}\.?|[A-J]\.?)\s+([A-ZА-Я][^.;!?]{1,82})$")
+SUBSCRIPT = re.compile(r"^(?:base|large|small|tiny|xl|xxl|[0-9]+[mb])$", re.I)
+
+
+class PDFError(ValueError):
+    pass
+
+
+class Line(NamedTuple):
+    text: str
+    x: float
+    y: float
+    right: float
+    bottom: float
+
+
+def clean(text: str) -> str:
+    return " ".join(normalize("NFKC", text).replace("−", "-").replace("\u0000", "").split())
+
+
+def lines(region) -> list[Line]:
+    data = region.extract_text_lines(x_tolerance=1.5, y_tolerance=3, return_chars=False)
+    return [Line(clean(item["text"]), item["x0"], item["top"], item["x1"], item["bottom"]) for item in data]
+
+
+def headings(data: list[Line], page: int) -> list[Section]:
+    sections = []
+
+    for line in data:
+        if key(line.text) in {"abstract", "appendix", "references", "acknowledgments", "аннотация", "литература"}:
+            sections.append(Section(title=line.text, page=page))
+            continue
+
+        match = HEADLINE.match(line.text)
+        if match and len(match[2].split()) <= 12 and len(match[1]) <= 8:
+            if not re.search(r"[a-zа-я]{2}", match[2]) or match[2].startswith(("Question:", "Million ")):
+                continue
+
+            sections.append(Section(title=line.text, page=page, level=match[1].rstrip(".").count(".") + 1))
+
+    return sections
+
+
+def header(text: str) -> list[str]:
+    if LANGUAGES.fullmatch(text):
+        return text.split()
+
+    if not HEADER.match(text):
+        return []
+
+    fields = HEADER.sub("", text).split()
+
+    # Strip descriptor columns preceding the actual evaluation dimensions.
+    while fields and fields[0].lower() in {"d", "#m", "#lg", "#lgs", "pretraining", "train", "data", "params", "#params"}:
+        fields.pop(0)
+
+    if len(fields) < 2 or len(fields) > 80 or any(CELL.fullmatch(word) for word in fields):
+        return []
+
+    return fields
+
+
+def parse_row(text: str, width: int, descriptors: int = 0) -> tuple[str, list[str]] | None:
+    tokens = re.sub(r"\s*/\s*", "/", text).split()
+
+    if len(tokens) <= width + descriptors:
+        return None
+
+    scores = tokens[-width:]
+    if not all(CELL.fullmatch(value) for value in scores):
+        return None
+
+    label = " ".join(tokens[: -width - descriptors]).rstrip("†*‡ ")
+    if not any(char.isalpha() for char in label) or len(label) > 120 or len(label.split()) > 16:
+        return None
+
+    return label, scores
+
+
+def score(text: str) -> Decimal | None:
+    return Decimal(text.rstrip("%")) if any(c.isdigit() for c in text) else None
+
+
+def columns(labels: list[str], caption: str, records: list[tuple]) -> list[Column]:
+    metric = "score"
+    if re.search(r"\bacc(?:uracy)?\b", caption, re.I):
+        metric = "ACC"
+    elif re.search(r"\bF1\b", caption, re.I):
+        metric = "F1"
+    elif re.search(r"\bBLEU\b", caption, re.I):
+        metric = "BLEU"
+
+    result = []
+
+    for index, name in enumerate(labels):
+        if any("/" in values[index] and values[index] != "N/A" for _, _, values, _ in records):
+            pair = ("F1", "EM") if re.search(r"F1\s*(?:/|and)\s*EM", caption, re.I) else ("1", "2")
+            description = re.match(r"(.+?)-?\((\w+)/(\w+)\)", name)
+
+            if description:
+                name, *pair = description.groups()
+
+            result.extend(Column(name=name, metric=part) for part in pair)
+        else:
+            result.append(Column(name=name, metric=metric))
+
+    return result
+
+
+def detect_tables(data: list[Line], page: int, width: float, height: float, *, half: bool = False) -> list[Table]:
+    captions = {i: match for i, line in enumerate(data) if (match := CAPTION.match(line.text))}
+    results = []
+
+    for index, start in enumerate(data):
+        if not half and (start.x > width * 0.49 or start.right < width * 0.51):
+            continue
+
+        labels = header(start.text)
+        if not labels or not captions:
+            continue
+
+        sublabels = []
+        if index + 1 < len(data):
+            lower = data[index + 1].text.split()
+
+            if len(lower) == 2 * len(labels) and all(t in {"F1", "EM", "Acc", "P", "R"} for t in lower):
+                sublabels = lower
+
+        records = []
+        group = ""
+        descriptors = len(start.text.split()) - len(labels) - 1 if HEADER.match(start.text) else 0
+        last = index
+
+        for i in range(index + 1, len(data)):
+            line = data[i]
+            if i in captions or line.y - data[last].bottom > 40 or header(line.text):
+                break
+
+            parsed = parse_row(line.text, len(sublabels or labels), descriptors)
+
+            if parsed:
+                label, values = parsed
+
+                if i + 1 < len(data) and SUBSCRIPT.fullmatch(data[i + 1].text) and data[i + 1].y - line.y < 6:
+                    label += "-" + data[i + 1].text
+
+                setting = group
+                if descriptors and start.text.lower().startswith("model train "):
+                    setting = line.text[len(parsed[0]) :].strip("†*‡ ").split()[0]
+
+                records.append((label, setting, values, line))
+                last = i
+            elif line.text.startswith(("Fine-tune ", "Translate ", "Train ", "Zero-shot ", "Few-shot ")):
+                match = re.search(r"\(([^)]+)\)$", line.text)
+                group = match[1] if match else line.text
+
+        if len(records) < 2:
+            continue
+
+        def distance(caption_index, top=start.y, bottom=data[last].y):
+            y = data[caption_index].y
+            return min(abs(y - top), abs(y - bottom))
+
+        previous = [n for n in captions if n < index]
+        above = data[previous[-1] + 1 : index] if previous else []
+        caption_above = len(above) <= 7 and all(parse_row(r.text, 2) is None for r in above)
+
+        if previous and (LANGUAGES.fullmatch(start.text) or caption_above):
+            caption_index = previous[-1]
+        else:
+            caption_index = min(captions, key=distance)
+
+        if distance(caption_index) > 140:
+            continue
+
+        number, caption = captions[caption_index].groups()
+        if sublabels:
+            cols = [Column(name=labels[i // 2], metric=metric) for i, metric in enumerate(sublabels)]
+        else:
+            cols = columns(labels, caption, records)
+
+        paired = {j for _, _, scores, _ in records for j, value in enumerate(scores) if "/" in value and value != "N/A"}
+        rows = []
+
+        for name, setting, values, line in records:
+            if not sublabels:
+                values = ["-/-" if i in paired and value in {"-", "–", "—", "N/A"} else value for i, value in enumerate(values)]
+
+            values = [score(v) for value in values for v in (value.split("/") if value != "N/A" else [value])]
+
+            if len(values) == len(cols):
+                rows.append(Row(name=name, group=setting, values=values, top=round(line.y / height, 5)))
+
+        if len(rows) < 2:
+            continue
+
+        region = data[index : last + 1]
+        box = (min(r.x for r in region) / width, start.y / height, max(r.right for r in region) / width, data[last].bottom / height)
+
+        results.append(
+            Table(
+                id=f"p{page}-{round(start.x)}-{round(start.y)}",
+                page=page,
+                number=number,
+                caption=caption,
+                columns=cols,
+                rows=rows,
+                box=tuple(round(n, 5) for n in box),
+            )
+        )
+
+    return results
+
+
+def read_page(page) -> tuple[str, list[Section], list[Table]]:
+    width, height = float(page.width), float(page.height)
+    p = page.page_number
+    data = lines(page)
+    tables = detect_tables(data, p, width, height)
+    sections = headings(data, p)
+
+    # Read each column separately on two-column pages to avoid mixing unrelated sentences.
+    middle = width / 2
+    halves = [lines(page.crop((x, 0, x + middle, height))) for x in (0, middle)]
+    split = [line for part in halves for line in part]
+    crossing = [word for word in page.extract_words() if word["x0"] < middle < word["x1"]]
+    two_columns = len(data) > 16 and len(crossing) < len(data) / 5 and all(len(part) > len(data) * 0.4 for part in halves)
+
+    for part in halves:
+        for table in detect_tables(part, p, width, height, half=True):
+            if any(full.box[1] - 0.008 <= table.box[1] <= full.box[3] and full.box[2] - full.box[0] > 0.48 for full in tables):
+                continue
+
+            if not any(t.id == table.id for t in tables):
+                tables.append(table)
+
+    if two_columns:
+        sections = headings(split, p)
+    elif tables:
+        sections = headings([line for line in split if not any(t.box[1] <= line.y / height <= t.box[3] for t in tables)], p)
+
+    text = "\n".join(line.text for line in (split if two_columns and not tables else data))
+    return re.sub(r"(?<=\w)-\n(?=[a-zа-я])", "", text), sections, sorted(tables, key=lambda t: t.box[1])
+
+
+def parse_pdf(content: bytes, source: str = "", title: str = "") -> Paper:
+    if len(content) > MAX_BYTES or b"%PDF-" not in content[:1024]:
+        raise PDFError("Use a PDF of up to 30 MiB.")
+
+    try:
+        with pdfplumber.open(BytesIO(content)) as document:
+            if not 1 <= len(document.pages) <= MAX_PAGES:
+                raise PDFError(f"Choose a PDF with 1–{MAX_PAGES} pages.")
+
+            title = clean(title or document.metadata.get("Title") or "")
+            paper = Paper(id=hashlib.sha256(content).hexdigest()[:20], title=title, source=source, pages=[])
+
+            for page in document.pages:
+                text, sections, tables = read_page(page)
+                paper.pages.append(text)
+                for section in sections:
+                    if paper.sections and paper.sections[-1].title == "References" and not section.title.startswith(("A ", "Appendix")):
+                        continue
+
+                    paper.sections.append(section)
+                paper.tables.extend(tables)
+                page.close()
+    except PDFError:
+        raise
+    except Exception as exc:
+        raise PDFError("Could not read the PDF. Try a text-based, unlocked version.") from exc
+
+    if not any(page.strip() for page in paper.pages):
+        raise PDFError("This document needs OCR. Import the version with a text layer.")
+
+    if not title:
+        paper.title = next(line for text in paper.pages for line in text.splitlines() if line.strip())[:160]
+
+    paper.title = re.sub(r"(?<=[a-z])for (?=[A-Z])", " for ", paper.title)
+    return paper
+
+
+def render_page(content: bytes, number: int) -> bytes:
+    # PDFium shares process state. Serialize its calls even when the API receives concurrent requests.
+    with RENDER_LOCK, pdfium.PdfDocument(content) as document:
+        page = document[number - 1]
+        scale = min(2, 1800 / max(page.get_size()))
+        bitmap = page.render(scale=scale)
+        out = BytesIO()
+        bitmap.to_pil().save(out, format="PNG")
+        bitmap.close()
+        page.close()
+
+    return out.getvalue()

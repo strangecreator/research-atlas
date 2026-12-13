@@ -1,0 +1,21 @@
+.env
+.env.*
+!.env.example
+.venv/
+.atlas/
+*.log
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.DS_Store
+node_modules/
+dist/
+build/
+submission/
+playwright-report/
+test-results/
+# The initial model-selection study stays local, including all raw model responses.
+eval/pilot/
