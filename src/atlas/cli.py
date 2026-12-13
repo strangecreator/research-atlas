@@ -1,6 +1,5 @@
 """Command-line entry point for Research Atlas."""
 
-import os
 import json
 import asyncio
 import argparse
@@ -9,17 +8,20 @@ from pathlib import Path
 from .schema import Claim
 from .verify import verify
 from .library import Library
+from .settings import Settings
 from .sources import SAMPLES, fetch_pdf
-
-
-def data_dir() -> Path:
-    return Path(os.getenv("ATLAS_HOME", ".atlas")).expanduser()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("list", help="List indexed papers")
+
+    commands.add_parser("serve", help="Run the local chat and paper reader")
+    commands.add_parser("mcp", help="Expose the running reader to an MCP client over stdio")
+    ask = commands.add_parser("ask", help="Discuss a paper or search the literature")
+    ask.add_argument("message")
+    ask.add_argument("--session", default="terminal")
 
     add = commands.add_parser("add", help="Index a PDF by path, supported URL, arXiv ID or example name")
     add.add_argument("source")
@@ -28,7 +30,35 @@ def main():
     check.add_argument("paper", help="Indexed paper ID")
     check.add_argument("claim", help="Claim in JSON format")
     args = parser.parse_args()
-    library = Library(data_dir())
+    if args.action == "mcp":
+        from .mcp import server
+
+        server.run()
+        return
+
+    if args.action == "serve":
+        import uvicorn
+
+        uvicorn.run("atlas.api:application", factory=True, host="127.0.0.1", port=8765, access_log=False)
+        return
+
+    config = Settings.load()
+    if args.action == "ask":
+        from .agent import Agent
+
+        agent = Agent(config)
+        try:
+            result = asyncio.run(agent.ask(args.session, args.message))
+            print(result["answer"])
+
+            if result["trace_url"]:
+                print(result["trace_url"])
+        finally:
+            agent.close()
+
+        return
+
+    library = Library(config.home)
 
     if args.action == "list":
         print(json.dumps(library.summaries(), ensure_ascii=False, indent=2))

@@ -27,3 +27,18 @@ uv run atlas verify 0fd30b1eaa95089ef33d '{"left":"XLM-R","right":"mBERT","op":"
 The example ID is the first 20 hexadecimal digits of the downloaded PDF's SHA-256 hash. If the publisher changes the PDF, use the ID printed by `atlas add`.
 
 Run the offline suite with `uv run pytest -m "not live"`. The full suite also checks the published PDFs from [BERT](https://aclanthology.org/N19-1423/), [XLM-R](https://aclanthology.org/2020.acl-main.747/) and XTREME.
+
+## Ask a question
+
+Copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` or point `ATLAS_ENV_FILE` at a private dotenv file. To use GLM, set `ATLAS_MODEL=z-ai/glm-5.3` and provide `OPENROUTER_API_KEY`.
+
+```sh
+uv run playwright install chromium
+uv run python scripts/langfuse.py up
+uv run atlas ask "In the XTREME supplement, does XLM-R match or beat mBERT in every language and metric in Tables 13–17?"
+uv run atlas ask "What about Korean exact match in Table 14 alone?"
+```
+
+Local tracing is optional. The Docker Compose stack creates a project at [Langfuse](http://127.0.0.1:3106/project/research-atlas). The generated email and password are in `.atlas/langfuse.env`. Use `uv run python scripts/langfuse.py down` to stop it and retain the data. Use `ATLAS_TRACING=off` when working without the stack.
+
+The FastAPI service starts with `uv run atlas serve` on 127.0.0.1:8765. The optional stdio bridge `uv run atlas mcp` exposes the running library, browser search, paper import, inspection and numerical verification to an MCP client.

@@ -97,6 +97,7 @@ async def test_bert_held_out_table():
     paper = parse_pdf(data, source=url)
     result = verify(paper, Claim(left="BERT-Large", right="BERT-Base", tables=["1"], op=">"))
 
+    assert {t.number for t in paper.tables} >= {"1", "2", "3", "4", "5"}
     assert result.verdict == "supported"
     assert len(result.cells) == 9
     assert [(c.name, c.metric) for c in result.cells[:2]] == [("MNLI", "m"), ("MNLI", "mm")]
@@ -111,5 +112,6 @@ async def test_setting_comparison():
     result = verify(paper, claim)
 
     assert result.verdict == "refuted"
+    assert {t.number for t in paper.tables} == {"1", "2", "3", "4"}
     assert len(result.cells) == 15
     assert [cell.name for cell in result.cells if not cell.passed] == ["en"]

@@ -85,6 +85,14 @@ class Library:
 
         return row[0] if row else None
 
+    def state(self, session: str) -> tuple[str | None, str]:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT selected, (SELECT max(id) FROM turns WHERE session=?) FROM sessions WHERE id=?", (session, session)
+            ).fetchone()
+
+        return (row[0], f"{row[0] or ''}:{row[1] or 0}") if row else (None, ":0")
+
     def save_turn(self, session: str, turn: dict):
         with self.connect() as db:
             db.execute(

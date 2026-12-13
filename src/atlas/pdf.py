@@ -58,6 +58,9 @@ def headings(data: list[Line], page: int) -> list[Section]:
             continue
 
         match = HEADLINE.match(line.text)
+        if page == 1 and match and match[1].isalpha() and match[1] != "A":
+            continue
+
         if match and len(match[2].split()) <= 12 and len(match[1]) <= 8:
             if not re.search(r"[a-zа-я]{2}", match[2]) or match[2].startswith(("Question:", "Million ")):
                 continue
@@ -121,10 +124,10 @@ def columns(labels: list[str], caption: str, records: list[tuple]) -> list[Colum
     for index, name in enumerate(labels):
         if any("/" in values[index] and values[index] != "N/A" for _, _, values, _ in records):
             pair = ("F1", "EM") if re.search(r"F1\s*(?:/|and)\s*EM", caption, re.I) else ("1", "2")
-            description = re.match(r"(.+?)-?\((\w+)/(\w+)\)", name)
+            description = re.fullmatch(r"(.+?)-?\((\w+)/(\w+)\)|(.+)-(m)/(mm)", name)
 
             if description:
-                name, *pair = description.groups()
+                name, *pair = (value for value in description.groups() if value)
 
             result.extend(Column(name=name, metric=part) for part in pair)
         else:
@@ -189,7 +192,12 @@ def detect_tables(data: list[Line], page: int, width: float, height: float, *, h
 
         previous = [n for n in captions if n < index]
         above = data[previous[-1] + 1 : index] if previous else []
-        caption_above = len(above) <= 7 and all(parse_row(r.text, 2) is None for r in above)
+        # A multi-line caption ends close to the header. A larger gap usually starts a new table.
+        caption_above = (
+            len(above) <= 7
+            and start.y - data[index - 1].y <= 24
+            and all(parse_row(r.text, 2) is None and not header(r.text) for r in above)
+        )
 
         if previous and (LANGUAGES.fullmatch(start.text) or caption_above):
             caption_index = previous[-1]
