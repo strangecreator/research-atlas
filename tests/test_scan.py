@@ -4,8 +4,8 @@ import pytest
 
 from atlas.schema import Row
 from atlas.scan import Scan, Series, select
-from atlas.planning import Plan, filter_input, resolve_filter
 from atlas.predicate import InvalidCondition, compile_condition
+from atlas.planning import Plan, filter_input, check_boundary, resolve_filter
 
 
 @pytest.mark.parametrize(
@@ -119,6 +119,11 @@ async def test_two_stage_scan_keeps_scores_out_of_both_model_inputs(agent):
             {"columns": ["F1"], "metric": "Tables 1–2"},
             {"metric": "F1"},
         ),
+        (
+            "Which results are strictly higher and within 3.5 points?",
+            {"condition": "a > b and abs(a - b) < 3.5"},
+            {"condition": "a > b and abs(a - b) <= 3.5"},
+        ),
     ],
 )
 async def test_filter_checks_units_and_metric_bindings(agent, question, wrong, fixed):
@@ -136,3 +141,13 @@ async def test_filter_checks_units_and_metric_bindings(agent, question, wrong, f
     assert "format_correction" in agent.model.requests[2]
     assert answer["selection"]["verdict"] == "complete"
     assert answer["selection"]["scan"]["condition"] == fixed.get("condition", "a > b")
+
+    if "within" in question:
+        assert [row["name"] for row in answer["selection"]["rows"] if row["matched"]] == ["fr", "de"]
+
+
+def test_absolute_tolerance_only_applies_to_the_requested_limit():
+    check_boundary("Strictly within 3 points", "abs(a - b) < 3")
+    check_boundary("Within 3 points, but less than 2 apart from C", "abs(a - b) <= 3 and abs(a - c) < 2")
+    with pytest.raises(ValueError, match="includes equality"):
+        check_boundary("Различаются не более чем на 1,5 пункта", "1.5 > abs(a-b)")

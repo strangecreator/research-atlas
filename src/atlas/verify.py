@@ -32,8 +32,7 @@ def verify(paper: Paper, claim: Claim) -> Result:
     wanted = {key(name) for name in claim.columns}
     numbers = {key(n) for n in claim.tables}
     metric = key(claim.metric)
-    matched: set[str] = set()
-    seen: set[str] = set()
+    seen: dict[str, set[str]] = {}
     cells: list[Comparison] = []
     gaps: list[str] = []
 
@@ -64,11 +63,11 @@ def verify(paper: Paper, claim: Claim) -> Result:
             gaps.append(f"Table {table.number}: specify both evaluation settings.")
             continue
 
-        matched.add(key(table.number))
+        observed = seen.setdefault(key(table.number), set())
 
         for index in candidates:
             col = table.columns[index]
-            seen.add(key(col.name))
+            observed.add(key(col.name))
             a, b = lrow.values[index], rrow.values[index]
 
             if a is None or b is None:
@@ -93,12 +92,20 @@ def verify(paper: Paper, claim: Claim) -> Result:
             )
 
     for number in claim.tables:
-        if key(number) not in matched:
+        observed = seen.get(key(number))
+        if not observed:
             gaps.append(f"Table {number}: no matching comparison.")
+            continue
 
-    for name in claim.columns:
-        if key(name) not in seen:
-            gaps.append(f"Column {name}: unavailable in the selected results.")
+        for name in claim.columns:
+            if key(name) not in observed:
+                gaps.append(f"Table {number}: missing column {name}.")
+
+    if not numbers:
+        available = set().union(*seen.values())
+        for name in claim.columns:
+            if key(name) not in available:
+                gaps.append(f"Column {name}: unavailable in the selected results.")
 
     if not cells and not gaps:
         gaps.append("No aligned observations were found. Check row names, settings and metric.")

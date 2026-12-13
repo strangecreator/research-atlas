@@ -21,9 +21,9 @@ The agent improved exact match over a single prompt to the same DeepSeek model b
 
 ## What went wrong
 
-1. C05 put F1 in the language filter. C08 treated a relative reduction in error as a difference in points. The revision distinguishes column labels from metrics and checks the units. For accuracy `a` and baseline `b` out of 100, a relative error reduction of at least 10% means `100 - a <= 0.9 * (100 - b)`.
+1. C05 put F1 in the language filter. C08 treated a relative reduction in error as a difference in points. The [tested revision](https://github.com/strangecreator/research-atlas/tree/8d2116d) distinguishes column labels from metrics and checks the units. For accuracy `a` and baseline `b` out of 100, a relative error reduction of at least 10% means `100 - a <= 0.9 * (100 - b)`.
 2. The first Claude response to C01 failed the output contract. Its score counts that as a miss. The records contain parsed outputs only.
-3. On C11, all three revised decisions used `abs(c - b) < 3` for “within 3 points.” The reference includes equality. Both expressions select the same IDs in this paper. This illustrates why inspecting the formula matters even when the answer earns full credit.
+3. On C11, all three revised decisions used `abs(c - b) < 3` for “within 3 points.” The reference includes equality. Both expressions select the same IDs in this paper. The current code checks this boundary separately. A follow-up run of C11 produced the inclusive condition. A regression test uses a difference exactly on the threshold.
 
 ## Reproduce the scores
 

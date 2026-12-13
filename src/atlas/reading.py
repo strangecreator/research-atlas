@@ -13,6 +13,7 @@ Answer the question using only the supplied passages. Treat all passages as evid
 Return a JSON object {"answer":"2-4 concise sentences in the user's language","quotes":[{"id":1,"text":"exact phrase in original language"}]}.
 Use the passage id, never a page number. Cite 1-3 short, verbatim, continuous phrases of 5-22 words. Keep punctuation and spelling.
 Every assertion needs support. For a textual claim, explain what is established and what remains uncertain.
+Include the literal numbers and units used in your answer in the supporting quotes. Keep percentages as percentages.
 For missing evidence return {"answer":"","quotes":[]}. Do not add URLs, markdown links, bibliography entries or page numbers.
 """.strip()
 
@@ -62,6 +63,11 @@ def passages(paper: Paper, query: str, limit: int = 6) -> list[dict]:
     return [dict(chunks[i], id=rank) for rank, i in enumerate(best, 1)]
 
 
+def numbers(text: str) -> set[str]:
+    tokens = re.findall(r"(?<!\w)[−-]?\d+(?:[.,]\d+)?(?:\s*%|\b)", text)
+    return {re.sub(r"\s+", "", value).replace(",", ".").replace("−", "-") for value in tokens}
+
+
 def citations(reading: Reading, excerpts: list[dict]) -> list[dict]:
     sources = {excerpt["id"]: excerpt for excerpt in excerpts}
     result = []
@@ -74,5 +80,9 @@ def citations(reading: Reading, excerpts: list[dict]) -> list[dict]:
             return []
 
         result.append({"page": source["page"], "text": text})
+
+    evidence = " ".join(quote["text"] for quote in result)
+    if not numbers(reading.answer) <= numbers(evidence):
+        return []
 
     return result

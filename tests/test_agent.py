@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from atlas.api import application
 from atlas.model import Completion
 from atlas.settings import Settings
+from atlas.reading import Reading, citations
 from atlas.planning import planning_input, table_range
 
 QUESTION = "Does Alpha beat Beta in every language in Tables 1–2?"
@@ -84,6 +85,22 @@ async def test_text_requires_verbatim_evidence(agent, quote, accepted):
     assert bool(answer["quotes"]) == accepted
     assert ("The authors used" in answer["answer"]) == accepted
     assert ("#page=1" in answer["answer"]) == accepted
+
+
+@pytest.mark.parametrize(
+    ("answer", "accepted"),
+    [
+        ("Выбрано 12,5 % токенов.", True),
+        ("Выбрано 12,5 токена.", False),
+        ("Выбрано 20% токенов.", False),
+    ],
+)
+def test_quoted_numbers_must_support_the_answer(answer, accepted):
+    quote = "We selected 12.5% of the tokens."
+    snippets = [{"id": 1, "page": 2, "text": quote + " A baseline uses 20%."}]
+    reading = Reading(answer=answer, quotes=[{"id": 1, "text": quote}])
+
+    assert bool(citations(reading, snippets)) == accepted
 
 
 async def test_concurrent_turns_are_separate(agent):

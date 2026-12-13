@@ -1,12 +1,14 @@
 """Interpret a question using an inventory of labels. Numerical values stay out of the planner."""
 
 import re
+import ast
 from typing import Literal
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .scan import Scan, Series
 from .search import Engine
+from .scan import Scan, Series
 from .schema import key, Claim, Paper
 
 PLAN = """
@@ -161,6 +163,8 @@ Use quantifier list for "where", "which", "list", exceptions and filters. A list
 For a yes/no claim use all or any with the ORIGINAL statement. "At least" is >=. Strict means > or <. Ties are equal.
 Allowed math: comparisons < > <= >= == !=, decimal constants, + - * /, abs(), parentheses, and, or.
 A signed advantage or gain is new minus baseline. Use abs() only for absolute gaps. "Strictly between" allows either order.
+"Within n points", "at most n apart" and "не более чем на n пунктов" include the boundary: abs(a - b) <= n.
+A strict inequality in one clause does not make the other clauses strict.
 For a relative drop x% from old to new, compare new to old * (1 - x/100). If measuring error reduction, first convert accuracy to error.
 For a relative error drop of at least p% with scores reported out of 100, test (100 - new) <= (100 - old) * (1 - p/100).
 Use metric for one of the supplied metric labels. Use columns only for the supplied language or task labels.
@@ -246,7 +250,39 @@ def resolve_filter(data: dict, choices: dict[str, Series], plan: Plan) -> Scan |
     return Scan.model_validate(dict(data, condition=condition, variables=rows, tables=plan.tables, reference_table=reference))
 
 
+def check_boundary(question: str, condition: str) -> None:
+    """Keep independent strict clauses while checking the stated absolute tolerance."""
+    tolerance = re.search(
+        r"\b(?:(?<!strictly )within|не более чем на|не больше чем на)\s+(\d+(?:[.,]\d+)?)\s*(?:points?|пункт\w*)\b", question, re.I
+    )
+    if not tolerance:
+        return
+
+    limit = Decimal(tolerance[1].replace(",", "."))
+    tree = ast.parse(condition, mode="eval")
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Compare):
+            continue
+
+        for left, op, right in zip([node.left, *node.comparators[:-1]], node.ops, node.comparators, strict=True):
+            if isinstance(op, ast.Gt):
+                left, right = right, left
+            elif not isinstance(op, ast.Lt):
+                continue
+
+            # Scan has already validated that the only callable in this expression is abs.
+            if (
+                isinstance(left, ast.Call)
+                and isinstance(right, ast.Constant)
+                and Decimal(ast.get_source_segment(condition, right)) == limit
+            ):
+                raise ValueError(f"The absolute tolerance includes equality. Use abs(a - b) <= {limit} with the appropriate rows.")
+
+
 def check_units(scan: Scan, payload: dict):
+    check_boundary(payload["question"], scan.condition)
+
     if relative_change(payload["question"]) and not re.search(r"[*/]", scan.condition):
         raise ValueError("A relative change needs multiplication or division by a baseline. Use the units in the question.")
 

@@ -55,6 +55,25 @@ def test_missing_values_are_distinct_from_zero(paper):
     assert verify(paper, claim).verdict == "supported"
 
 
+def test_requested_columns_cover_each_table_and_may_span_multiple_parts(paper):
+    part = paper.tables[0].model_copy(deep=True)
+    part.id = "p4-2"
+    part.number = "3"
+    part.columns[1].name = "fr"
+    paper.tables.append(part)
+    claim = Claim(left="XLM-R", right="B", columns=["en", "ru"], tables=["2", "3"], op=">=")
+
+    result = verify(paper, claim)
+    assert result.verdict == "insufficient"
+    assert result.gaps == ["Table 3: missing column ru."]
+
+    part = part.model_copy(deep=True)
+    part.id = "p4-3"
+    part.columns[0].name = "ru"
+    paper.tables.append(part)
+    assert verify(paper, claim).verdict == "supported"
+
+
 def test_settings_are_explicit(paper):
     table = paper.tables[0]
     table.rows[0].group = "transfer"
