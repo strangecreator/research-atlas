@@ -1,0 +1,219 @@
+[
+  {
+    "case": "T01",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 2.799,
+    "status": "list",
+    "ids": [
+      "9:ar:ACC",
+      "9:bg:ACC",
+      "9:bn:ACC",
+      "9:de:ACC",
+      "9:el:ACC",
+      "9:es:ACC",
+      "9:et:ACC",
+      "9:eu:ACC",
+      "9:fa:ACC",
+      "9:fi:ACC",
+      "9:fr:ACC",
+      "9:he:ACC",
+      "9:hi:ACC",
+      "9:hu:ACC",
+      "9:id:ACC",
+      "9:it:ACC",
+      "9:ja:ACC",
+      "9:ka:ACC",
+      "9:kk:ACC",
+      "9:ko:ACC",
+      "9:ml:ACC",
+      "9:mr:ACC",
+      "9:nl:ACC",
+      "9:pt:ACC",
+      "9:ru:ACC",
+      "9:sw:ACC",
+      "9:ta:ACC",
+      "9:te:ACC",
+      "9:th:ACC",
+      "9:tl:ACC",
+      "9:tr:ACC",
+      "9:ur:ACC",
+      "9:vi:ACC",
+      "9:zh:ACC"
+    ],
+    "usage": {
+      "input": 1090,
+      "output": 212
+    }
+  },
+  {
+    "case": "T02",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 2.689,
+    "status": "list",
+    "ids": [
+      "9:ar:ACC",
+      "9:bg:ACC",
+      "9:bn:ACC",
+      "9:de:ACC",
+      "9:el:ACC",
+      "9:es:ACC",
+      "9:et:ACC",
+      "9:eu:ACC",
+      "9:fa:ACC",
+      "9:fi:ACC",
+      "9:fr:ACC",
+      "9:he:ACC",
+      "9:hi:ACC",
+      "9:hu:ACC",
+      "9:id:ACC",
+      "9:it:ACC",
+      "9:ja:ACC",
+      "9:ka:ACC",
+      "9:kk:ACC",
+      "9:ko:ACC",
+      "9:ml:ACC",
+      "9:mr:ACC",
+      "9:nl:ACC",
+      "9:pt:ACC",
+      "9:ru:ACC",
+      "9:ta:ACC",
+      "9:te:ACC",
+      "9:tl:ACC",
+      "9:tr:ACC",
+      "9:vi:ACC"
+    ],
+    "usage": {
+      "input": 1102,
+      "output": 255
+    }
+  },
+  {
+    "case": "T03",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 1.611,
+    "status": "list",
+    "ids": [
+      "11:de:ACC",
+      "11:es:ACC",
+      "11:fr:ACC",
+      "11:ja:ACC",
+      "11:ko:ACC",
+      "11:zh:ACC"
+    ],
+    "usage": {
+      "input": 694,
+      "output": 45
+    }
+  },
+  {
+    "case": "T04",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 1.801,
+    "status": "list",
+    "ids": [],
+    "usage": {
+      "input": 684,
+      "output": 11
+    }
+  },
+  {
+    "case": "T05",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 1.897,
+    "status": "refuted",
+    "ids": [
+      "12:de:F1"
+    ],
+    "usage": {
+      "input": 440,
+      "output": 16
+    }
+  },
+  {
+    "case": "T06",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 1.578,
+    "status": "list",
+    "ids": [
+      "3:hi:F1"
+    ],
+    "usage": {
+      "input": 818,
+      "output": 15
+    }
+  },
+  {
+    "case": "T07",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 2.077,
+    "status": "list",
+    "ids": [
+      "3:ar:EM",
+      "3:de:EM",
+      "3:es:EM",
+      "3:zh:EM"
+    ],
+    "usage": {
+      "input": 814,
+      "output": 33
+    }
+  },
+  {
+    "case": "T08",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 2.059,
+    "status": "list",
+    "ids": [
+      "3:Dev:EM",
+      "3:Dev:F1",
+      "3:Test:EM",
+      "3:Test:F1"
+    ],
+    "usage": {
+      "input": 467,
+      "output": 33
+    }
+  },
+  {
+    "case": "T09",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 2.504,
+    "status": "insufficient",
+    "ids": [],
+    "usage": {
+      "input": 471,
+      "output": 10
+    }
+  },
+  {
+    "case": "T10",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 1.959,
+    "status": "supported",
+    "ids": [],
+    "usage": {
+      "input": 457,
+      "output": 9
+    }
+  }
+]
