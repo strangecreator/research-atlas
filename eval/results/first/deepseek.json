@@ -1,0 +1,378 @@
+[
+  {
+    "case": "C01",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 1.544,
+    "status": "list",
+    "ids": [
+      "4:th:ACC"
+    ],
+    "usage": {
+      "input": 1443,
+      "output": 15
+    }
+  },
+  {
+    "case": "C02",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 1.533,
+    "status": "list",
+    "ids": [
+      "6:de:ACC",
+      "6:ko:ACC"
+    ],
+    "usage": {
+      "input": 921,
+      "output": 21
+    }
+  },
+  {
+    "case": "C03",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 2.01,
+    "status": "list",
+    "ids": [
+      "7:en:ACC",
+      "7:th:ACC"
+    ],
+    "usage": {
+      "input": 1084,
+      "output": 21
+    }
+  },
+  {
+    "case": "C04",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 1.851,
+    "status": "list",
+    "ids": [
+      "10:ar:F1",
+      "10:de:F1",
+      "10:es:F1",
+      "10:hi:F1",
+      "10:vi:F1",
+      "10:zh:F1",
+      "8:ar:F1",
+      "8:de:F1",
+      "8:el:F1",
+      "8:es:F1",
+      "8:hi:F1",
+      "8:ru:F1",
+      "8:th:F1",
+      "8:tr:F1",
+      "8:vi:F1",
+      "8:zh:F1",
+      "9:ar:F1",
+      "9:bn:F1",
+      "9:fi:F1",
+      "9:id:F1",
+      "9:ko:F1",
+      "9:ru:F1",
+      "9:sw:F1",
+      "9:te:F1"
+    ],
+    "usage": {
+      "input": 3629,
+      "output": 152
+    }
+  },
+  {
+    "case": "C05",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 2.577,
+    "status": "list",
+    "ids": [
+      "10:ar:F1",
+      "10:de:F1",
+      "10:en:F1",
+      "10:es:F1",
+      "10:hi:F1",
+      "10:vi:F1",
+      "10:zh:F1",
+      "8:ar:F1",
+      "8:de:F1",
+      "8:el:F1",
+      "8:en:F1",
+      "8:es:F1",
+      "8:hi:F1",
+      "8:ru:F1",
+      "8:th:F1",
+      "8:tr:F1",
+      "8:vi:F1",
+      "8:zh:F1",
+      "9:ar:F1",
+      "9:bn:F1",
+      "9:en:F1",
+      "9:fi:F1",
+      "9:id:F1",
+      "9:ko:F1",
+      "9:ru:F1",
+      "9:sw:F1",
+      "9:te:F1"
+    ],
+    "usage": {
+      "input": 3624,
+      "output": 170
+    }
+  },
+  {
+    "case": "C06",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 2.433,
+    "status": "list",
+    "ids": [
+      "10:ar:EM",
+      "10:de:EM",
+      "10:en:EM",
+      "10:es:EM",
+      "10:hi:EM",
+      "10:vi:EM",
+      "10:zh:EM",
+      "8:ar:EM",
+      "8:de:EM",
+      "8:el:EM",
+      "8:en:EM",
+      "8:es:EM",
+      "8:hi:EM",
+      "8:ru:EM",
+      "9:ar:EM",
+      "9:en:EM",
+      "9:ru:EM"
+    ],
+    "usage": {
+      "input": 3631,
+      "output": 152
+    }
+  },
+  {
+    "case": "C07",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 2.08,
+    "status": "list",
+    "ids": [
+      "11:as:EM",
+      "11:as:F1",
+      "11:bn:EM",
+      "11:bn:F1",
+      "11:gu:EM",
+      "11:gu:F1",
+      "11:hi:EM",
+      "11:hi:F1",
+      "11:kn:EM",
+      "11:kn:F1",
+      "11:ml:EM",
+      "11:ml:F1",
+      "11:mr:EM",
+      "11:mr:F1",
+      "11:or:EM",
+      "11:or:F1",
+      "11:pa:EM",
+      "11:pa:F1",
+      "11:ta:EM",
+      "11:ta:F1",
+      "11:te:EM",
+      "11:te:F1"
+    ],
+    "usage": {
+      "input": 964,
+      "output": 141
+    }
+  },
+  {
+    "case": "C08",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 2.061,
+    "status": "list",
+    "ids": [
+      "4:ar:ACC",
+      "4:bg:ACC",
+      "4:hi:ACC",
+      "4:sw:ACC",
+      "4:th:ACC",
+      "4:ur:ACC"
+    ],
+    "usage": {
+      "input": 1466,
+      "output": 45
+    }
+  },
+  {
+    "case": "C09",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 1.736,
+    "status": "list",
+    "ids": [
+      "1:ar:ACC",
+      "1:bg:ACC",
+      "1:de:ACC",
+      "1:el:ACC",
+      "1:es:ACC",
+      "1:fr:ACC",
+      "1:hi:ACC",
+      "1:ru:ACC",
+      "1:sw:ACC",
+      "1:th:ACC",
+      "1:tr:ACC",
+      "1:ur:ACC",
+      "1:vi:ACC",
+      "1:zh:ACC"
+    ],
+    "usage": {
+      "input": 2230,
+      "output": 93
+    }
+  },
+  {
+    "case": "C10",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 2.273,
+    "status": "list",
+    "ids": [
+      "1:ar:ACC",
+      "1:bg:ACC",
+      "1:de:ACC",
+      "1:el:ACC",
+      "1:es:ACC",
+      "1:fr:ACC",
+      "1:hi:ACC",
+      "1:ru:ACC",
+      "1:sw:ACC",
+      "1:th:ACC",
+      "1:tr:ACC",
+      "1:ur:ACC",
+      "1:vi:ACC",
+      "1:zh:ACC"
+    ],
+    "usage": {
+      "input": 2229,
+      "output": 93
+    }
+  },
+  {
+    "case": "C11",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 1.563,
+    "status": "list",
+    "ids": [
+      "1:CoLA:score",
+      "1:MRPC:score",
+      "1:QNLI:score",
+      "1:QQP:score",
+      "1:RTE:score",
+      "1:SST-2:score",
+      "1:STS-B:score",
+      "1:WNLI:score"
+    ],
+    "usage": {
+      "input": 534,
+      "output": 66
+    }
+  },
+  {
+    "case": "C12",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 1.921,
+    "status": "insufficient",
+    "ids": [],
+    "usage": {
+      "input": 365,
+      "output": 12
+    }
+  },
+  {
+    "case": "C13",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 1.834,
+    "status": "refuted",
+    "ids": [
+      "4:ar:ACC",
+      "4:bg:ACC",
+      "4:de:ACC",
+      "4:el:ACC",
+      "4:en:ACC",
+      "4:es:ACC",
+      "4:fr:ACC",
+      "4:hi:ACC",
+      "4:ru:ACC",
+      "4:sw:ACC",
+      "4:th:ACC",
+      "4:tr:ACC",
+      "4:ur:ACC",
+      "4:vi:ACC",
+      "4:zh:ACC"
+    ],
+    "usage": {
+      "input": 1440,
+      "output": 100
+    }
+  },
+  {
+    "case": "C14",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": false,
+    "seconds": 2.029,
+    "status": "refuted",
+    "ids": [
+      "6:de:ACC",
+      "6:ko:ACC",
+      "6:zh:ACC"
+    ],
+    "usage": {
+      "input": 904,
+      "output": 28
+    }
+  },
+  {
+    "case": "C15",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 1.969,
+    "status": "supported",
+    "ids": [],
+    "usage": {
+      "input": 364,
+      "output": 9
+    }
+  },
+  {
+    "case": "C16",
+    "method": "deepseek",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 2.25,
+    "status": "insufficient",
+    "ids": [],
+    "usage": {
+      "input": 1495,
+      "output": 10
+    }
+  }
+]

@@ -104,3 +104,35 @@ async def test_two_stage_scan_keeps_scores_out_of_both_model_inputs(agent):
     assert result["usage"]["input"] == 20
     assert "90.6" not in repr(agent.model.requests)
     assert [s["name"] for s in result["steps"]] == ["inspect-paper", "interpret-question", "translate-condition", "align-and-filter"]
+
+
+@pytest.mark.parametrize(
+    ("question", "wrong", "fixed"),
+    [
+        (
+            "Which languages gain at least 8% relative to baseline?",
+            {"condition": "a - b >= 8"},
+            {"condition": "a >= b * 1.08"},
+        ),
+        (
+            "Which F1 measurements improved?",
+            {"columns": ["F1"], "metric": "Tables 1–2"},
+            {"metric": "F1"},
+        ),
+    ],
+)
+async def test_filter_checks_units_and_metric_bindings(agent, question, wrong, fixed):
+    variables = {"variables": {"a": "A1", "b": "A2"}, "condition": "a > b"}
+    paper = agent.library.get(agent.library.selected("first"))
+    for column in paper.tables[0].columns:
+        column.metric = "F1"
+
+    with agent.library.connect() as db:
+        db.execute("UPDATE papers SET content=?", (paper.model_dump_json(),))
+
+    agent.model.replies.extend([{"action": "scan", "tables": ["1"]}, variables | wrong, variables | fixed])
+    answer = await agent.ask("first", question)
+
+    assert "format_correction" in agent.model.requests[2]
+    assert answer["selection"]["verdict"] == "complete"
+    assert answer["selection"]["scan"]["condition"] == fixed.get("condition", "a > b")

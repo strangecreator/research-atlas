@@ -1,0 +1,310 @@
+[
+  {
+    "case": "C01",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 4.465,
+    "status": "list",
+    "ids": [
+      "4:ar:ACC",
+      "4:bg:ACC",
+      "4:de:ACC",
+      "4:en:ACC",
+      "4:es:ACC",
+      "4:hi:ACC",
+      "4:ru:ACC",
+      "4:th:ACC",
+      "4:ur:ACC",
+      "4:vi:ACC",
+      "4:zh:ACC"
+    ],
+    "usage": {
+      "input": 1681,
+      "output": 427
+    }
+  },
+  {
+    "case": "C02",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 3.969,
+    "status": "list",
+    "ids": [
+      "6:de:ACC"
+    ],
+    "usage": {
+      "input": 1133,
+      "output": 124
+    }
+  },
+  {
+    "case": "C03",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 5.478,
+    "status": "list",
+    "ids": [
+      "7:en:ACC",
+      "7:th:ACC"
+    ],
+    "usage": {
+      "input": 1300,
+      "output": 280
+    }
+  },
+  {
+    "case": "C04",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 10.917,
+    "status": "list",
+    "ids": [
+      "10:ar:F1",
+      "10:de:F1",
+      "10:hi:F1",
+      "10:vi:EM",
+      "10:vi:F1",
+      "8:ar:F1",
+      "8:th:EM",
+      "8:th:F1",
+      "8:tr:EM",
+      "8:tr:F1",
+      "8:vi:F1",
+      "9:bn:EM",
+      "9:id:EM"
+    ],
+    "usage": {
+      "input": 4067,
+      "output": 1414
+    }
+  },
+  {
+    "case": "C05",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 8.107,
+    "status": "list",
+    "ids": [
+      "10:zh:F1",
+      "8:tr:F1",
+      "8:zh:F1",
+      "9:ar:F1",
+      "9:en:F1",
+      "9:fi:F1",
+      "9:id:F1"
+    ],
+    "usage": {
+      "input": 4065,
+      "output": 1018
+    }
+  },
+  {
+    "case": "C06",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 5.206,
+    "status": "list",
+    "ids": [
+      "10:ar:EM",
+      "10:hi:EM",
+      "8:de:EM",
+      "8:el:EM",
+      "8:es:EM",
+      "8:hi:EM",
+      "8:ru:EM",
+      "8:th:EM",
+      "8:tr:EM"
+    ],
+    "usage": {
+      "input": 4072,
+      "output": 562
+    }
+  },
+  {
+    "case": "C07",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 6.059,
+    "status": "list",
+    "ids": [
+      "11:as:F1",
+      "11:bn:F1",
+      "11:gu:F1",
+      "11:hi:EM",
+      "11:hi:F1",
+      "11:ml:F1",
+      "11:pa:F1"
+    ],
+    "usage": {
+      "input": 1151,
+      "output": 708
+    }
+  },
+  {
+    "case": "C08",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 5.351,
+    "status": "list",
+    "ids": [
+      "4:bg:ACC",
+      "4:th:ACC"
+    ],
+    "usage": {
+      "input": 1710,
+      "output": 438
+    }
+  },
+  {
+    "case": "C09",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 5.117,
+    "status": "list",
+    "ids": [
+      "1:ar:ACC",
+      "1:bg:ACC",
+      "1:de:ACC",
+      "1:el:ACC",
+      "1:es:ACC",
+      "1:fr:ACC",
+      "1:hi:ACC",
+      "1:ru:ACC",
+      "1:sw:ACC",
+      "1:th:ACC",
+      "1:tr:ACC",
+      "1:ur:ACC",
+      "1:vi:ACC",
+      "1:zh:ACC"
+    ],
+    "usage": {
+      "input": 2630,
+      "output": 564
+    }
+  },
+  {
+    "case": "C10",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 6.69,
+    "status": "list",
+    "ids": [
+      "1:ar:ACC",
+      "1:bg:ACC",
+      "1:de:ACC",
+      "1:el:ACC",
+      "1:en:ACC",
+      "1:es:ACC",
+      "1:fr:ACC",
+      "1:hi:ACC",
+      "1:sw:ACC",
+      "1:th:ACC",
+      "1:tr:ACC",
+      "1:ur:ACC",
+      "1:vi:ACC",
+      "1:zh:ACC"
+    ],
+    "usage": {
+      "input": 2633,
+      "output": 837
+    }
+  },
+  {
+    "case": "C11",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 3.845,
+    "status": "list",
+    "ids": [
+      "1:MRPC:score",
+      "1:QNLI:score",
+      "1:QQP:score",
+      "1:STS-B:score"
+    ],
+    "usage": {
+      "input": 692,
+      "output": 296
+    }
+  },
+  {
+    "case": "C12",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 2.048,
+    "status": "insufficient",
+    "ids": [],
+    "usage": {
+      "input": 506,
+      "output": 42
+    }
+  },
+  {
+    "case": "C13",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 3.724,
+    "status": "supported",
+    "ids": [],
+    "usage": {
+      "input": 1674,
+      "output": 206
+    }
+  },
+  {
+    "case": "C14",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 3.645,
+    "status": "refuted",
+    "ids": [
+      "6:de:ACC",
+      "6:es:ACC",
+      "6:ko:ACC",
+      "6:zh:ACC"
+    ],
+    "usage": {
+      "input": 1115,
+      "output": 219
+    }
+  },
+  {
+    "case": "C15",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 2.182,
+    "status": "supported",
+    "ids": [],
+    "usage": {
+      "input": 509,
+      "output": 55
+    }
+  },
+  {
+    "case": "C16",
+    "method": "claude",
+    "model": "anthropic/claude-opus-5.5",
+    "exact": true,
+    "seconds": 1.799,
+    "status": "insufficient",
+    "ids": [],
+    "usage": {
+      "input": 1704,
+      "output": 38
+    }
+  }
+]

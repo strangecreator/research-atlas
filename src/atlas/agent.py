@@ -19,7 +19,18 @@ from .search import BrowserSearch
 from .model import Model, ModelError
 from .sources import SAMPLES, pdf_url, fetch_pdf
 from .reading import READ, Reading, passages, citations
-from .planning import PLAN, FILTER, Plan, Clarification, planning_input, table_range, filter_input, resolve_filter
+from .planning import (
+    PLAN,
+    FILTER,
+    Plan,
+    Clarification,
+    check_units,
+    table_range,
+    filter_input,
+    planning_input,
+    resolve_filter,
+    relative_change,
+)
 
 LINK = re.compile(r"https://[^\s<>]+|\barxiv:\s*\d{4}\.\d{4,5}(?:v\d+)?", re.I)
 RESULT = re.compile(
@@ -170,6 +181,17 @@ class Agent:
         if decision.action == "verify" and (numbers := table_range(message)):
             decision.claim.tables = numbers
 
+        if decision.action == "verify" and relative_change(message):
+            if decision.claim.tables:
+                decision = Plan(action="scan", tables=decision.claim.tables)
+            else:
+                question = (
+                    "Какую таблицу использовать для расчёта относительного изменения?"
+                    if state["ru"]
+                    else ("Which table should I use to calculate the relative change?")
+                )
+                decision = Plan(action="clarify", question=question)
+
         if decision.action == "scan" and not decision.reference_table and (numbers := table_range(message)):
             decision.tables = numbers
 
@@ -211,7 +233,8 @@ class Agent:
             return {"response": {"answer": answer}}
 
         def resolve(data):
-            return resolve_filter(data, choices, plan)
+            result = resolve_filter(data, choices, plan)
+            return result if isinstance(result, Clarification) else check_units(result, payload)
 
         scan = await self.generate(state, "translate-condition", FILTER, payload, resolve)
 
