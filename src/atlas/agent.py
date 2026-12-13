@@ -9,6 +9,7 @@ from langgraph.graph import START, END, StateGraph
 from pydantic import ValidationError
 
 from . import report
+from .scan import select
 from .schema import Paper
 from .verify import verify
 from .library import Library
@@ -18,7 +19,7 @@ from .search import BrowserSearch
 from .model import Model, ModelError
 from .sources import SAMPLES, pdf_url, fetch_pdf
 from .reading import READ, Reading, passages, citations
-from .planning import PLAN, Plan, planning_input, table_range
+from .planning import PLAN, FILTER, Plan, Clarification, planning_input, table_range, filter_input, resolve_filter
 
 LINK = re.compile(r"https://[^\s<>]+|\barxiv:\s*\d{4}\.\d{4,5}(?:v\d+)?", re.I)
 RESULT = re.compile(
@@ -36,6 +37,7 @@ class State(TypedDict, total=False):
     session: str
     ru: bool
     paper: Paper | None
+    reference: Paper | None
     trace: TurnTrace
     history: list[dict]
     plan: Plan
@@ -76,7 +78,14 @@ class Agent:
         graph.add_edge(START, "source")
         graph.add_edge("source", "plan")
 
-        routes = {"verify": self.compare, "search": self.discover, "read": self.read, "outline": self.outline, "clarify": self.clarify}
+        routes = {
+            "verify": self.compare,
+            "scan": self.scan,
+            "search": self.discover,
+            "read": self.read,
+            "outline": self.outline,
+            "clarify": self.clarify,
+        }
         graph.add_conditional_edges("plan", lambda state: state["plan"].action, {name: name for name in routes})
 
         for name, action in routes.items():
@@ -104,17 +113,28 @@ class Agent:
         if address:
             with state["trace"].step("open-paper", {"url": address}) as step:
                 paper = await self.index(address)
-                self.library.select(session, paper.id)
+                if selected != paper.id:
+                    self.library.select(session, paper.id)
                 step.update(paper.summary())
         elif paper:
             with state["trace"].step("inspect-paper", {"paper_id": paper.id}) as step:
                 step.update(paper.summary())
 
-        return {"paper": paper}
+        reference_id = self.library.reference(session)
+        reference = None
+
+        if reference_id:
+            with state["trace"].step("inspect-reference", {"paper_id": reference_id}) as step:
+                reference = self.library.get(reference_id)
+                step.update(reference.summary())
+
+        return {"paper": paper, "reference": reference}
 
     async def generate(self, state: State, name: str, instruction: str, payload: dict, schema):
         # Trace the task and the validated decision, without copying the entire PDF into the trace.
-        inputs = {k: v for k, v in payload.items() if k in {"question", "paper", "last_claim", "requested_tables"}}
+        inputs = {
+            k: v for k, v in payload.items() if k in {"question", "paper", "reference", "last_claim", "last_scan", "requested_tables"}
+        }
 
         with state["trace"].step(name, inputs, self.model.name) as step:
             for attempt in range(2):
@@ -124,27 +144,38 @@ class Agent:
                     usage[key] = usage.get(key, 0) + count
 
                 try:
-                    parsed = schema.model_validate(response.data)
+                    parsed = schema.model_validate(response.data) if hasattr(schema, "model_validate") else schema(response.data)
                     step.update(parsed.model_dump(mode="json", exclude_defaults=True))
                     return parsed
-                except ValidationError as error:
+                except ValueError as error:
                     if attempt:
                         raise ModelError("The answer format was ambiguous. Ask about one paper or one comparison at a time.") from error
 
-                    issues = error.errors(include_input=False, include_context=False, include_url=False)
+                    if isinstance(error, ValidationError):
+                        issues = error.errors(include_input=False, include_context=False, include_url=False)
+                    else:
+                        issues = str(error)
+
                     payload = dict(payload, format_correction=issues)
 
     async def plan(self, state: State):
         message, paper = state["message"], state["paper"]
-        payload = planning_input(message, paper, state["history"])
+        payload = planning_input(message, paper, state["history"], state["reference"])
         decision = await self.generate(state, "interpret-question", PLAN, payload, Plan)
 
-        if decision.action in {"verify", "read", "outline"} and not paper:
+        if decision.action in {"verify", "scan", "read", "outline"} and not paper:
             question = "Выберите PDF в панели Atlas или пришлите ссылку." if state["ru"] else "Choose a PDF in Atlas or paste a paper link."
             decision = Plan(action="clarify", question=question)
 
         if decision.action == "verify" and (numbers := table_range(message)):
             decision.claim.tables = numbers
+
+        if decision.action == "scan" and not decision.reference_table and (numbers := table_range(message)):
+            decision.tables = numbers
+
+        if (decision.reference_table or decision.source == "reference") and state["reference"] is None:
+            question = "Выберите вторую статью через Add paper." if state["ru"] else "Choose a second paper with Add paper."
+            decision = Plan(action="clarify", question=question)
 
         return {"plan": decision}
 
@@ -167,6 +198,37 @@ class Agent:
             )
 
         return {"response": {"answer": report.verification(result, paper, state["ru"]), "result": result.model_dump(mode="json")}}
+
+    async def scan(self, state: State):
+        plan = state["plan"]
+        paper = state[plan.source]
+        reference = state["reference"] if plan.reference_table else None
+        payload, choices = filter_input(state["message"], plan, paper, reference)
+        payload["previous_questions"] = [turn["message"][:400] for turn in state["history"][-2:] if turn["paper_id"] == state["paper"].id]
+
+        if not choices:
+            answer = "В выбранных таблицах нет строк для проверки." if state["ru"] else "The selected tables contain no usable rows."
+            return {"response": {"answer": answer}}
+
+        def resolve(data):
+            return resolve_filter(data, choices, plan)
+
+        scan = await self.generate(state, "translate-condition", FILTER, payload, resolve)
+
+        if isinstance(scan, Clarification):
+            return {"response": {"answer": report.inline(scan.clarify)}}
+
+        with state["trace"].step("align-and-filter", scan.model_dump(mode="json")) as step:
+            selection = select(paper, scan, reference)
+            step.update(
+                aligned=len(selection.rows),
+                matched=sum(item.matched for item in selection.rows),
+                verdict=selection.verdict,
+                gaps=selection.gaps,
+            )
+
+        answer = report.selection_report(selection, paper, reference, state["ru"])
+        return {"response": {"answer": answer, "selection": selection.model_dump(mode="json")}}
 
     async def discover(self, state: State):
         plan = state["plan"]
@@ -230,6 +292,7 @@ class Agent:
             turn = {
                 "id": uuid.uuid4().hex,
                 "paper_id": paper.id if paper else None,
+                "reference_id": result["reference"].id if result["reference"] else None,
                 "message": message,
                 "action": action,
                 "model": self.model.name,

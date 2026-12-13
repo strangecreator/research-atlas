@@ -3,6 +3,7 @@
 import re
 from decimal import Decimal
 
+from .scan import Selection
 from .search import SearchResults
 from .schema import Claim, Paper, Result
 
@@ -112,3 +113,51 @@ def search_report(results: SearchResults, ru: bool) -> str:
     items = [f"{i}. [{inline(hit.title)}]({hit.url})" for i, hit in enumerate(results.hits, 1)]
     instruction = "Выберите статью в Atlas или напишите «Открой результат 1»." if ru else "Choose a paper in Atlas or say “Open result 1”."
     return "\n".join(items) + "\n\n" + instruction
+
+
+def selection_report(selection: Selection, paper: Paper, other: Paper | None, ru: bool) -> str:
+    scan = selection.scan
+    matches = [item for item in selection.rows if item.matched]
+    count = len(selection.rows)
+    headline = f"Совпадений — **{len(matches)} из {count}**." if ru else f"**{len(matches)} of {count}** measurements match."
+
+    if selection.verdict in LABELS:
+        headline = f"**{LABELS[selection.verdict][ru]}.** " + headline
+
+    description = []
+    for name, variable in scan.variables.items():
+        group = " · " + inline(variable.group) if variable.group else ""
+        origin = "B" if variable.source == "reference" else "A"
+        prefix = f"{origin} · " if scan.reference_table else ""
+        description.append(f"{name} = {prefix}{inline(variable.row)}{group}")
+
+    lines = [headline, "`" + scan.condition + "`\n\n" + "\n".join(f"- {line}" for line in description)]
+    sources = []
+    for prefix, document in (("A", paper), ("B", other)):
+        if not document or (prefix == "B" and not scan.reference_table):
+            continue
+
+        pages = dict.fromkeys((v.table, v.page) for r in selection.rows for v in r.values.values() if v.paper_id == document.id)
+        links = [reference(document, page, ru, number) for number, page in pages]
+        if links:
+            sources.append((prefix + " · " if scan.reference_table else "") + ", ".join(links))
+
+    if sources:
+        lines.append("\n".join(sources))
+
+    rows = matches
+    if scan.quantifier == "all" and selection.verdict == "refuted":
+        rows = [item for item in selection.rows if not item.matched]
+        lines.append("Контрпримеры" if ru else "Counterexamples")
+
+    grouped = {}
+    for item in rows:
+        grouped.setdefault((item.table, item.metric), []).append(inline(item.name))
+
+    if grouped:
+        lines.append("\n".join(f"- **{number} · {inline(metric)}** — {', '.join(names)}" for (number, metric), names in grouped.items()))
+
+    if selection.gaps:
+        lines.append(("Пробелы в данных. " if ru else "Missing evidence. ") + " ".join(map(inline, selection.gaps[:3])))
+
+    return "\n\n".join(lines)

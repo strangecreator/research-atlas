@@ -32,7 +32,7 @@ export function userMessage(text) {
 
 export function answer(turn) {
   const second = turn.steps.reduce((total, step) => total + step.ms, 0) / 1000
-  const actions = turn.result ? ['evidence', 'View evidence'] : turn.quotes?.length ? ['evidence', 'Show sources'] : ['outline', 'Outline']
+  const actions = turn.result || turn.selection ? ['evidence', 'View evidence'] : turn.quotes?.length ? ['evidence', 'Show sources'] : ['outline', 'Outline']
   const content = turn.search ? hits(turn.search, true) : `<div class="reply">${format(turn.answer)}</div>`
 
   return `

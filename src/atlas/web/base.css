@@ -275,3 +275,4 @@ dialog .library-wrap { padding: 10px 24px 24px }
   .library-wrap { padding: 23px 17px }
   .library-wrap h2 { font-size: 30px }
 }
+.reply code { background: #e6ede8; padding: 3px 6px; border-radius: 4px; font: 13px/1.5 var(--mono) }

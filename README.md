@@ -56,3 +56,16 @@ With the server running, open a second terminal and run `uv run python scripts/h
 Start a conversation using the **Research Atlas** model. Try “Open the XTREME supplement” and click **Atlas** in the conversation header. The sidebar follows the active session. Use **Outline**, **Tables**, **Evidence** and **Source** to inspect the answer. The launcher writes its profile under `.atlas/harness`. The provider forwards the current user text to the local agent. Upload PDFs through the Atlas panel.
 
 Run `uv run pytest` for the Python and browser checks, including requests to public publishers. Use `node --test harness/test.js` with Node.js 22+ for the adapter checks.
+
+## Compare multiple models or papers
+
+Ask for a condition such as “In Tables 13–17, where is XLM-R strictly between mBERT and XLM?” The reader shows the selected rows, the condition and each matching score. Click an individual value to inspect the exact PDF location.
+
+To compare two papers, open the XLM-R paper and choose **Add paper** in the reader to add XTREME. Atlas aligns column labels and metrics. The question should identify a shared task and the evaluation setting.
+
+```sh
+uv run atlas ask --paper xlmr --reference xtreme \
+  "For which XNLI languages are XLM-R (Cross-lingual Transfer, Table 1 in A) and XLMR (Table 8 in B) within 1.5 points of each other?"
+```
+
+The planner identifies tables. For a compound comparison a second call binds a formula to the available row IDs. The evaluator supports arithmetic, comparisons, absolute value and Boolean conditions. It ignores aggregate columns by default and reports missing measurements. The printed condition lets you check how the agent interpreted the question.

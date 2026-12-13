@@ -4,21 +4,27 @@ import { $, esc, icon, unique, external } from './shared.js'
 
 const views = { evidence: 'Evidence', outline: 'Outline', tables: 'Tables', paper: 'Source' }
 
-function header(paper) {
+function header(paper, reference, preview) {
   const origin = paper.source ? new URL(paper.source).hostname : 'Local PDF'
   const pages = paper.pages === 1 ? 'page' : 'pages'
   const count = unique(paper.tables.map(t => t.number)).length
   const link = paper.source || location.origin + '/api/papers/' + paper.id + '/pdf'
+
+  const second = reference && !preview ? `<div class="reference">
+    <strong>B</strong><span title="${esc(reference.title)}">${esc(reference.title)}</span>
+    <button class="icon" data-action="unpin" title="Remove second paper">${icon('close', 15)}</button>
+  </div>` : ''
+  const add = !preview && !reference ? `<button class="muted" data-action="pin">${icon('plus', 14)}Add paper</button>` : ''
 
   return `
     <div class="doc-meta">
       ${icon('paper', 16)}
       <span>${esc(origin)} · ${paper.pages} ${pages} · ${count} tables</span>
       <span class="spacer"></span>
-      ${external(link, 'PDF ' + icon('external', 13), 'pdf-link')}
+      ${add}${external(link, 'PDF ' + icon('external', 13), 'pdf-link')}
       <button class="icon" title="Choose paper" aria-label="Choose paper" data-action="library">${icon('books', 18)}</button>
     </div>
-    <h2 title="${esc(paper.title)}">${esc(paper.title)}</h2>`
+    <h2 title="${esc(paper.title)}">${second ? "A · " : ""}${esc(paper.title)}</h2>${second}`
 }
 
 function tabs(current) {
@@ -162,9 +168,10 @@ function sourceView({ paper, page, tableIndex, cell, zoom, highlight }) {
 
 export function reader(state) {
   const { paper, papers, tab, turn, filter } = state
-  const panes = { outline: () => outline(paper), tables: () => tableView(state), paper: () => sourceView(state), evidence: () => evidence(turn, filter) }
+  const preview = tab === 'paper' ? state.preview : null
+  const panes = { outline: () => outline(paper), tables: () => tableView(state), paper: () => sourceView({ ...state, ...preview }), evidence: () => evidence(turn, filter) }
 
-  $('#document').innerHTML = paper ? header(paper) : ''
+  $('#document').innerHTML = paper ? header(preview?.paper || paper, state.reference, preview) : ''
   $('#tabs').innerHTML = paper ? tabs(tab) : ''
   $('#view').innerHTML = paper ? panes[tab]() : catalog(papers)
   $('#view').scrollTop = 0

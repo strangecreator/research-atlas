@@ -11,7 +11,7 @@ const initial = /^[a-zA-Z0-9_.:-]{1,140}$/.test(requested) ? requested : crypto.
 const body = document.body
 
 const state = {
-  session: initial, revision: '', paper: null, papers: [], turns: [], turn: null, tab: 'outline', filter: 'all',
+  preview: null, reference: null, session: initial, revision: '', paper: null, papers: [], turns: [], turn: null, tab: 'outline', filter: 'all',
   tableIndex: 0, page: 1, zoom: 100, cell: null, highlight: false, pending: '', busy: false, running: false,
 }
 
@@ -51,6 +51,7 @@ function switchTo(view) {
 }
 
 function showTab(tab) {
+  if (tab !== 'paper') state.preview = null
   state.tab = tab
   reader(state)
   switchTo('paper')
@@ -74,9 +75,10 @@ async function loadPaper(id) {
 }
 
 function selectTurn(turn) {
+  state.preview = null
   state.turn = turn
   state.filter = 'all'
-  state.tab = turn && (turn.result || turn.quotes) ? 'evidence' : 'outline'
+  state.tab = turn && (turn.result || turn.selection || turn.quotes) ? 'evidence' : 'outline'
   const first = turn?.result?.cells[0]
   state.cell = null
   state.highlight = false
@@ -95,10 +97,14 @@ async function refresh(force = false) {
 
   if (response.turns) {
     await loadPaper(response.selected)
+    if (response.reference !== state.reference?.id) {
+      state.reference = response.reference ? await api('papers/' + response.reference) : null
+    }
+
     state.revision = response.revision
     state.turns = response.turns
 
-    const relevant = state.turns.filter(t => t.paper_id === state.paper?.id && (t.result || t.quotes))
+    const relevant = state.turns.filter(t => t.paper_id === state.paper?.id && t.reference_id === response.reference && (t.result || t.selection || t.quotes))
     const last = state.turns.at(-1)
 
     selectTurn(relevant.at(-1))
@@ -159,15 +165,16 @@ async function ask(message) {
   }
 }
 
-function openLibrary() {
-  $('#library-title').textContent = 'Paper library'
+function openLibrary(second = false) {
+  $('#library').dataset.target = second ? 'reference' : 'primary'
+  $('#library-title').textContent = second ? 'Choose a second paper' : 'Paper library'
   $('#catalog').innerHTML = catalog(state.papers, true)
   $('#library').showModal()
   $('#library input').focus()
 }
 
-async function choose(id) {
-  await api('sessions/' + state.session, { paper_id: id })
+async function choose(id, reference = null) {
+  await api('sessions/' + state.session, { paper_id: id, reference_id: reference })
   $('#library').close()
   await refresh(true)
   switchTo('paper')
@@ -185,7 +192,9 @@ async function add(source, file = false) {
       state.papers = await api('papers')
     }
 
-    await choose(paper.id)
+    const secondary = $('#library').open && $('#library').dataset.target === 'reference'
+    if (secondary) await choose(state.paper.id, paper.id)
+    else await choose(paper.id)
   } finally {
     setBusy(false)
   }
@@ -218,7 +227,12 @@ function table(index, cell = null) {
 }
 
 function page(number, highlight = false) {
-  const target = Math.min(state.paper.pages, Math.max(1, Math.round(number)))
+  if (state.preview && !highlight) {
+    state.preview.cell = null
+    state.preview.highlight = false
+  }
+
+  const target = Math.min((state.preview?.paper || state.paper).pages, Math.max(1, Math.round(number)))
   Object.assign(state, { page: target, highlight })
   showTab('paper')
 }
@@ -254,9 +268,10 @@ async function click(button) {
 
   if (action === 'chat' || action === 'paper') return switchTo(action)
   if (action === 'close') return $('#library').close()
-  if (action === 'library') {
+  if (action === 'unpin') return choose(state.paper.id)
+  if (action === 'library' || action === 'pin') {
     state.papers = await api('papers')
-    return openLibrary()
+    return openLibrary(action === 'pin')
   }
   if (action === 'tab') return showTab(id)
   if (action === 'upload') return $('#upload').click()
@@ -264,7 +279,7 @@ async function click(button) {
   if (action === 'import') return add(button.dataset.source)
   if (action === 'prompt') return ask(question)
   if (action === 'compare') return comparison()
-  if (action === 'download') return download(state.turn.result)
+  if (action === 'download') return download(state.turn)
   if (action === 'table') return table(+id)
   if (action === 'page') return page(+id)
   if (action === 'origin') return page(state.paper.tables[state.tableIndex].page, true)
@@ -299,7 +314,9 @@ async function click(button) {
 
   if (action === 'review') {
     if (state.busy || state.running) return
-    if (turn.paper_id !== state.paper?.id) await choose(turn.paper_id)
+    if (turn.paper_id !== state.paper?.id || turn.reference_id !== (state.reference?.id ?? null)) {
+      await choose(turn.paper_id, turn.reference_id)
+    }
     selectTurn(turn)
     return showTab(button.dataset.tab)
   }
@@ -307,6 +324,19 @@ async function click(button) {
   if (action === 'copy') {
     await navigator.clipboard.writeText(turn.answer)
     return notify('Answer copied')
+  }
+
+  if (action === 'locate') {
+    const score = state.turn.selection.rows[+id].values[button.dataset.key]
+    const paper = score.paper_id === state.paper.id ? state.paper : state.reference
+    const index = paper.tables.findIndex(t => t.id === score.table_id)
+
+    state.preview = {
+      paper, tableIndex: index, highlight: true,
+      cell: { left_index: score.row_index, column_index: score.column_index },
+    }
+
+    return page(score.page, true)
   }
 
   if (action === 'cell') {

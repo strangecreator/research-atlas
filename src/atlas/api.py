@@ -40,6 +40,7 @@ class Address(Input):
 
 class Select(Input):
     paper_id: str | None
+    reference_id: str | None = None
 
 
 class Query(Input):
@@ -166,8 +167,8 @@ def application(config: Settings | None = None, agent: Agent | None = None) -> F
     @app.get("/api/sessions/{session_id}")
     async def session(session_id: Session, since: str = ""):
         trace = agent.running.get(session_id)
-        selected, revision = library.state(session_id)
-        state = {"selected": selected, "revision": revision, "running": trace.steps if trace else None}
+        selected, reference, revision = library.state(session_id)
+        state = {"selected": selected, "reference": reference, "revision": revision, "running": trace.steps if trace else None}
 
         if revision != since:
             state["turns"] = library.turns(session_id)
@@ -182,8 +183,13 @@ def application(config: Settings | None = None, agent: Agent | None = None) -> F
         if request.paper_id is not None:
             paper_or_error(request.paper_id)
 
-        library.select(session_id, request.paper_id)
-        return {"selected": request.paper_id}
+        if request.reference_id:
+            paper_or_error(request.reference_id)
+            if not request.paper_id or request.paper_id == request.reference_id:
+                raise HTTPException(422, "Choose two distinct papers.")
+
+        library.select(session_id, request.paper_id, request.reference_id)
+        return {"selected": request.paper_id, "reference": request.reference_id}
 
     app.mount("/assets", StaticFiles(directory=WEB), name="assets")
     return app

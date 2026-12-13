@@ -1,0 +1,106 @@
+from decimal import Decimal
+
+import pytest
+
+from atlas.schema import Row
+from atlas.scan import Scan, Series, select
+from atlas.planning import Plan, filter_input, resolve_filter
+from atlas.predicate import InvalidCondition, compile_condition
+
+
+@pytest.mark.parametrize(
+    "condition", ["a + b", "a.real < b", "round(a) > b", 'a == "b"', "a**b < 3", "True or a > b", "a < c", "abs(a) == 1"]
+)
+def test_predicate_language_rejects_non_numeric_expressions_and_unused_variables(condition):
+    with pytest.raises(InvalidCondition):
+        compile_condition(condition, {"a", "b"})
+
+
+def test_decimal_predicates_and_strict_bounds():
+    predicate = compile_condition("abs(a-b) <= 0.1 and (a < c < b or b < c < a)", {"a", "b", "c"})
+    values = {"a": Decimal("12.1"), "b": Decimal("12.2"), "c": Decimal("12.15")}
+
+    assert predicate(values)
+    assert not predicate(dict(values, c=Decimal("12.1")))
+    assert not predicate(dict(values, a=Decimal("12.09999")))
+
+
+def test_missing_values_and_division_by_zero_are_explicit(paper):
+    paper.tables[0].rows[1].values[1] = Decimal(0)
+    scan = Scan(variables={"a": Series(row="Alpha"), "b": Series(row="Beta")}, condition="a / b > 1", tables=["1"])
+    selection = select(paper, scan)
+
+    assert selection.verdict == "partial"
+    assert [r.name for r in selection.rows if r.matched] == ["fr"]
+    assert "undefined" in selection.gaps[0]
+
+    for quantifier, verdict in [("all", "insufficient"), ("any", "supported")]:
+        result = select(paper, scan.model_copy(update={"quantifier": quantifier}))
+        assert result.verdict == verdict
+
+
+def test_cross_paper_alignment_uses_labels_and_keeps_source_indices(paper):
+    second = paper.model_copy(deep=True)
+    second.id = "b" * 20
+    table = second.tables[0]
+    table.number = "4"
+    table.columns.reverse()
+    table.rows = [Row(name="Gamma", values=["79.5", "88.1"])]
+
+    scan = Scan(
+        variables={"a": Series(row="Alpha"), "b": Series(row="Gamma", source="reference")},
+        condition="a - b >= 2.5",
+        tables=["1"],
+        reference_table="4",
+    )
+
+    result = select(paper, scan, second)
+    assert result.verdict == "complete"
+    assert [r.name for r in result.rows if r.matched] == ["fr"]
+    assert result.rows[0].values["a"].column_index == 0
+    assert result.rows[0].values["b"].column_index == 1
+    assert result.rows[0].values["b"].paper_id == second.id
+
+    table.columns[1].metric = "F1"
+    result = select(paper, scan, second)
+    assert result.verdict == "partial"
+    assert [r.name for r in result.rows] == ["de"]
+    assert select(paper, scan).verdict == "insufficient"
+
+
+def test_repeated_settings_are_ambiguous(paper):
+    table = paper.tables[0]
+    table.rows.append(table.rows[0])
+    scan = Scan(variables={"a": Series(row="Alpha")}, condition="a > 85", tables=["1"])
+
+    assert select(paper, scan).verdict == "insufficient"
+
+
+def test_duplicate_row_id_preserves_semantics(paper):
+    plan = Plan(action="scan", tables=["1"])
+    _, choices = filter_input("Does the size of the gain shrink?", plan, paper, None)
+    data = {"condition": "a - b >= 2 * (c - d)", "variables": {"a": "A1", "b": "A2", "c": "A3", "d": "A1"}}
+
+    with pytest.raises(ValueError):
+        resolve_filter(data, choices, plan)
+
+    choices["A3"] = Series(row="Gamma")
+    result = resolve_filter(data, choices, plan)
+    assert result.condition == "a - b >= 2 * (c - a)"
+    assert len(result.variables) == 3
+
+
+async def test_two_stage_scan_keeps_scores_out_of_both_model_inputs(agent):
+    agent.model.replies.extend(
+        [
+            {"action": "scan", "tables": ["1"]},
+            {"variables": {"a": "A1", "b": "A2"}, "condition": "abs(a - b) <= 3"},
+        ]
+    )
+    result = await agent.ask("first", "Where are Alpha and Beta within three points?")
+
+    assert result["selection"]["verdict"] == "complete"
+    assert [r["name"] for r in result["selection"]["rows"] if r["matched"]] == ["de"]
+    assert result["usage"]["input"] == 20
+    assert "90.6" not in repr(agent.model.requests)
+    assert [s["name"] for s in result["steps"]] == ["inspect-paper", "interpret-question", "translate-condition", "align-and-filter"]

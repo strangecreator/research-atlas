@@ -22,6 +22,8 @@ def main():
     ask = commands.add_parser("ask", help="Discuss a paper or search the literature")
     ask.add_argument("message")
     ask.add_argument("--session", default="terminal")
+    ask.add_argument("--paper", help="Primary paper by ID, example name or publisher link")
+    ask.add_argument("--reference", help="A second paper for a numerical comparison")
 
     add = commands.add_parser("add", help="Index a PDF by path, supported URL, arXiv ID or example name")
     add.add_argument("source")
@@ -47,8 +49,24 @@ def main():
         from .agent import Agent
 
         agent = Agent(config)
+
+        async def run():
+            if args.paper or args.reference:
+                paper = (
+                    library.get(args.paper) or await agent.index(args.paper) if args.paper else library.get(library.selected(args.session))
+                )
+
+                if not paper:
+                    parser.error("Choose the primary paper with --paper.")
+
+                other = library.get(args.reference) or await agent.index(args.reference) if args.reference else None
+                library.select(args.session, paper.id, other.id if other else None)
+
+            return await agent.ask(args.session, args.message)
+
+        library = agent.library
         try:
-            result = asyncio.run(agent.ask(args.session, args.message))
+            result = asyncio.run(run())
             print(result["answer"])
 
             if result["trace_url"]:

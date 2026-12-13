@@ -43,7 +43,8 @@ export function external(url, contents, className = '') {
 
 export function format(text) {
   const clean = esc(text).replace(/\\([\\[\]()*_])/g, '$1')
-  return clean.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+  return clean.replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, title, url) => external(url.replaceAll('&amp;', '&'), title))
     .replace(/^&gt; (.*)$/gm, '<q>$1</q>').replace(/^- /gm, '• ')
 }
@@ -96,6 +97,7 @@ export const samples = [
 ]
 
 export const steps = {
+  'align-and-filter': 'Align and compare scores', 'inspect-reference': 'Read second paper', 'translate-condition': 'Translate condition',
   'open-paper': 'Open paper', 'inspect-paper': 'Read table labels', 'interpret-question': 'Interpret question',
   'verify-cells': 'Check paired values', 'retrieve-passages': 'Find passages', 'answer-from-passages': 'Read excerpts',
   'check-quotations': 'Validate quotes', 'browser-search': 'Search in browser', 'list-sections': 'Build outline',

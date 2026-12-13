@@ -1,3 +1,4 @@
+import { selection, selectionRows } from './selection.js'
 import { esc, icon, unique, traceLink } from './shared.js'
 
 const language = new Intl.DisplayNames('en', { type: 'language', fallback: 'none' })
@@ -110,26 +111,34 @@ export function evidence(turn, filter) {
     </section>`
   }
 
+  const title = turn.selection ? 'Condition' : turn.result ? 'Claim check' : 'Cited passages'
+  const chart = turn.selection ? selection(turn.selection, filter) : turn.result ? verification(turn.result, filter) : null
   const quotes = turn.quotes?.map(quote => `<button class="quotation" data-action="page" data-id="${quote.page}">
     <span>“${esc(quote.text)}”</span><small>PDF page ${quote.page} ${icon('arrow', 15)}</small>
   </button>`).join('')
 
   return `<div class="proof">
     <div class="proof-title">
-      <span class="eyebrow">${turn.result ? 'Claim check' : 'Cited passages'}</span>
+      <span class="eyebrow">${title}</span>
       ${traceLink(turn)}
     </div>
     <p class="claim">${esc(turn.message)}</p>
-    ${turn.result ? verification(turn.result, filter) : quotes || '<p class="hint">No matching quotations in the retrieved text.</p>'}
+    ${chart || quotes || '<p class="hint">No matching quotations in the retrieved text.</p>'}
   </div>`
 }
 
-export function download(result) {
+function pairedRows(result) {
   const columns = ['table', 'page', 'name', 'metric', 'left', 'right', 'delta', 'passed']
   const { claim } = result
   const header = ['left_row', 'left_setting', 'right_row', 'right_setting', 'operator', 'margin', 'quantifier', ...columns]
   const prefix = [claim.left, claim.left_group, claim.right, claim.right_group, claim.op, claim.margin, claim.quantifier]
   const rows = result.cells.map(cell => [...prefix, ...columns.map(column => cell[column])])
+
+  return [header, ...rows]
+}
+
+export function download(turn) {
+  const csv = turn.selection ? selectionRows(turn.selection) : pairedRows(turn.result)
 
   function field(value) {
     const text = String(value).replaceAll('"', '""')
@@ -137,7 +146,7 @@ export function download(result) {
     return '"' + (formula ? "'" : '') + text + '"'
   }
 
-  const text = [header, ...rows].map(row => row.map(field).join(',')).join('\r\n')
+  const text = csv.map(row => row.map(field).join(',')).join('\r\n')
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/csv;charset=utf-8' }))
   link.download = 'research-atlas-comparisons.csv'

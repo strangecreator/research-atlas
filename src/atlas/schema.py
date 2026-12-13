@@ -18,7 +18,7 @@ class Column(BaseModel):
 
     @property
     def aggregate(self) -> bool:
-        return key(self.name) in {"avg", "average", "mean", "total", "overall", "all"}
+        return key(self.name) in {"avg", "average", "mean", "total", "overall", "all", "score"}
 
 
 class Row(BaseModel):

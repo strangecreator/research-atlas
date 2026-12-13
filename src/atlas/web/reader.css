@@ -159,3 +159,13 @@ tbody .num { font-family: var(--mono); white-space: nowrap }
   .proof, .sheet { padding-inline: 9px }
   .sheet .bordered svg { display: none }
 }
+
+.reference { display: flex; align-items: center; gap: 9px; font-size: 13px; padding: 3px 6px 3px 11px; background: var(--warm); border-radius: 8px; margin-bottom: 6px }
+.reference span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; flex: 1 }
+.doc-meta > button.muted { flex-shrink: 0 }
+.scan code { display: block; font: 14px/1.5 var(--mono); overflow-wrap: anywhere; margin: 12px 0 }
+.variables { list-style: none; padding: 0; margin: 0; font-size: 13px; color: var(--secondary) }
+.variables li { display: flex; gap: 8px; margin-top: 6px }
+.variables b { font: 600 13px/1.55 var(--mono); color: var(--accent) }
+.selection button { color: var(--accent); text-decoration: underline dotted; text-underline-offset: .25em }
+.selection th:last-child, .selection td:last-child { text-align: center; color: var(--accent) }

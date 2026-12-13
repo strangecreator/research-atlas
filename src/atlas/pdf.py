@@ -47,7 +47,36 @@ def clean(text: str) -> str:
 
 def lines(region) -> list[Line]:
     data = region.extract_text_lines(x_tolerance=1.5, y_tolerance=3, return_chars=True)
-    return [Line(clean(r["text"]), r["x0"], r["top"], r["x1"], r["bottom"], tuple(r["chars"])) for r in data]
+    result = []
+    for item in data:
+        line = Line(clean(item["text"]), item["x0"], item["top"], item["x1"], item["bottom"], tuple(item["chars"]))
+
+        # In some PDFs the superscript baseline splits one numerical row into three fragments.
+        if len(result) >= 2 and SUBSCRIPT.fullmatch(result[-1].text):
+            prefix, size = result[-2:]
+            if abs(prefix.y - line.y) < 2 and prefix.right < line.x and len(prefix.text) < 40:
+                line = line._replace(text=f"{prefix.text}-{size.text} {line.text}", x=prefix.x)
+                del result[-2:]
+
+        result.append(line)
+
+    return result
+
+
+def page_title(page) -> str:
+    top = [line for line in lines(page) if line.y < page.height * 0.32 and len(line.text) >= 8]
+    if not top:
+        return ""
+
+    first = max(top, key=lambda line: line.bottom - line.y)
+    title = [first]
+    for line in top[top.index(first) + 1 :]:
+        if line.y - title[-1].bottom > 9 or abs((line.bottom - line.y) - (first.bottom - first.y)) > 1.5:
+            break
+
+        title.append(line)
+
+    return " ".join(line.text for line in title)[:250]
 
 
 def cell_boxes(line: Line, scores: list[str], width: float, height: float) -> list[tuple]:
@@ -132,7 +161,7 @@ def parse_row(text: str, width: int, descriptors: int = 0) -> tuple[str, list[st
     if len(tokens) <= width + descriptors:
         return None
 
-    scores = tokens[-width:]
+    scores = [value.rstrip("†‡∗*") for value in tokens[-width:]]
     if not all(CELL.fullmatch(value) for value in scores):
         return None
 
@@ -160,7 +189,11 @@ def columns(labels: list[str], caption: str, records: list[tuple]) -> list[Colum
 
     for index, name in enumerate(labels):
         if any("/" in values[index] and values[index] != "N/A" for _, _, values, _ in records):
-            pair = ("F1", "EM") if re.search(r"F1\s*(?:/|and)\s*EM", caption, re.I) else ("1", "2")
+            pair = ("1", "2")
+            if re.search(r"F1(?: score)?\s*(?:/|and)\s*(?:EM|Exact Match)", caption, re.I):
+                pair = ("F1", "EM")
+            elif re.search(r"(?:EM|Exact Match)\s*(?:/|and)\s*F1", caption, re.I):
+                pair = ("EM", "F1")
             description = re.fullmatch(r"(.+?)-?\((\w+)/(\w+)\)|(.+)-(m)/(mm)", name)
 
             if description:
@@ -176,6 +209,7 @@ def columns(labels: list[str], caption: str, records: list[tuple]) -> list[Colum
 def detect_tables(data: list[Line], page: int, width: float, height: float, *, half: bool = False) -> list[Table]:
     captions = {i: match for i, line in enumerate(data) if (match := CAPTION.match(line.text))}
     results = []
+    captions_below = None
 
     for index, start in enumerate(data):
         if not half and (start.x > width * 0.49 or start.right < width * 0.51):
@@ -208,7 +242,8 @@ def detect_tables(data: list[Line], page: int, width: float, height: float, *, h
                 label, values = parsed
 
                 if i + 1 < len(data) and SUBSCRIPT.fullmatch(data[i + 1].text) and data[i + 1].y - line.y < 6:
-                    label += "-" + data[i + 1].text
+                    base, separator, extra = label.partition(" (")
+                    label = f"{base}-{data[i + 1].text}{separator}{extra}"
 
                 setting = group
                 if descriptors and start.text.lower().startswith("model train "):
@@ -236,7 +271,13 @@ def detect_tables(data: list[Line], page: int, width: float, height: float, *, h
             and all(parse_row(r.text, 2) is None and not header(r.text) for r in above)
         )
 
-        if previous and (LANGUAGES.fullmatch(start.text) or caption_above):
+        following = [n for n in captions if n > last]
+        if captions_below is None:
+            captions_below = not previous
+
+        if captions_below and following:
+            caption_index = following[0]
+        elif previous and (LANGUAGES.fullmatch(start.text) or caption_above):
             caption_index = previous[-1]
         else:
             caption_index = min(captions, key=distance)
@@ -248,7 +289,18 @@ def detect_tables(data: list[Line], page: int, width: float, height: float, *, h
         if sublabels:
             cols = [Column(name=labels[i // 2], metric=metric) for i, metric in enumerate(sublabels)]
         else:
-            cols = columns(labels, caption, records)
+            hints = data[index + 1].text
+            if re.fullmatch(r"(?:\([\w./]+\) *)+", hints):
+                cols = columns(labels, caption + " " + hints, records)
+                units = re.findall(r"\(([\w./]+)\)", hints)
+                if len(units) == len(labels):
+                    for name, unit in zip(labels, units, strict=True):
+                        if unit.lower().rstrip(".") == "acc":
+                            for col in cols:
+                                if col.name == name:
+                                    col.metric = "ACC"
+            else:
+                cols = columns(labels, caption, records)
 
         paired = {j for _, _, scores, _ in records for j, value in enumerate(scores) if "/" in value and value != "N/A"}
         rows = []
@@ -324,7 +376,7 @@ def parse_pdf(content: bytes, source: str = "", title: str = "") -> Paper:
             if not 1 <= len(document.pages) <= MAX_PAGES:
                 raise PDFError(f"Choose a PDF with 1–{MAX_PAGES} pages.")
 
-            title = clean(title or document.metadata.get("Title") or "")
+            title = clean(title or document.metadata.get("Title") or page_title(document.pages[0]))
             paper = Paper(id=hashlib.sha256(content).hexdigest()[:20], title=title, source=source, pages=[])
 
             for page in document.pages:

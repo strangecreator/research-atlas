@@ -1,0 +1,300 @@
+{
+  "sources": {
+    "distil": {
+      "url": "https://arxiv.org/pdf/1910.01108",
+      "sha256": "a70c78e2b4db85bfee7696e19829571a3b05f69c616db5c039f6f4eb33b1a0b6",
+      "pages": {
+        "1": 3,
+        "2": 3
+      }
+    },
+    "ernie": {
+      "url": "https://aclanthology.org/2021.emnlp-main.3.pdf",
+      "sha256": "677182ff44fe74c8d990a0e2a64b06208ae834ef7e91ced5f86906f9c13cf678",
+      "pages": {
+        "1": 6
+      }
+    },
+    "xnli": {
+      "url": "https://aclanthology.org/2025.emnlp-main.199.pdf",
+      "sha256": "4b722f3422cbd80c7c82f02bb002f6b0bfb4cb7db5b82d6632453090ee84874e",
+      "pages": {
+        "4": 13,
+        "6": 13,
+        "7": 14,
+        "8": 14,
+        "9": 14,
+        "10": 15,
+        "11": 15
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "paper": "xnli",
+      "tables": [
+        "4"
+      ],
+      "question": "Which languages in Table 4 have gpt-4-32k accuracy at least 3.5 points below XLM-R Large?",
+      "status": "list",
+      "ids": [
+        "4:en:ACC",
+        "4:ar:ACC",
+        "4:bg:ACC",
+        "4:de:ACC",
+        "4:es:ACC",
+        "4:hi:ACC",
+        "4:ru:ACC",
+        "4:th:ACC",
+        "4:ur:ACC",
+        "4:vi:ACC",
+        "4:zh:ACC"
+      ]
+    },
+    {
+      "id": "C02",
+      "paper": "xnli",
+      "tables": [
+        "6"
+      ],
+      "question": "List languages in Table 6 where gpt-3.5-turbo (TT) strictly improves on gpt-3.5-turbo but still falls below gpt-4-32k.",
+      "status": "list",
+      "ids": [
+        "6:de:ACC"
+      ]
+    },
+    {
+      "id": "C03",
+      "paper": "xnli",
+      "tables": [
+        "7"
+      ],
+      "question": "В каких языках таблицы 7 оценки gpt-4-32k и gpt-4-32k (TT) отличаются по модулю не более чем на один пункт?",
+      "status": "list",
+      "ids": [
+        "7:en:ACC",
+        "7:th:ACC"
+      ]
+    },
+    {
+      "id": "C04",
+      "paper": "xnli",
+      "tables": [
+        "8",
+        "9",
+        "10"
+      ],
+      "question": "In Tables 8–10, list every language and metric where gpt-4-32k beats mBERT by at least 5 points and is still below XLM-R Large.",
+      "status": "list",
+      "ids": [
+        "8:ar:F1",
+        "8:th:F1",
+        "8:th:EM",
+        "8:tr:F1",
+        "8:tr:EM",
+        "8:vi:F1",
+        "9:bn:EM",
+        "9:id:EM",
+        "10:ar:F1",
+        "10:de:F1",
+        "10:hi:F1",
+        "10:vi:F1",
+        "10:vi:EM"
+      ]
+    },
+    {
+      "id": "C05",
+      "paper": "xnli",
+      "tables": [
+        "8",
+        "9",
+        "10"
+      ],
+      "question": "For F1 only in Tables 8–10, where is mT5-Base strictly closer in absolute score to XLM-R Large than to mBERT?",
+      "status": "list",
+      "ids": [
+        "8:tr:F1",
+        "8:zh:F1",
+        "9:en:F1",
+        "9:ar:F1",
+        "9:fi:F1",
+        "9:id:F1",
+        "10:zh:F1"
+      ]
+    },
+    {
+      "id": "C06",
+      "paper": "xnli",
+      "tables": [
+        "8",
+        "9",
+        "10"
+      ],
+      "question": "В таблицах 8–10 для каких языков gpt-4-32k отстаёт от XLM-R Large более чем на 12 пунктов по метрике EM?",
+      "status": "list",
+      "ids": [
+        "8:de:EM",
+        "8:el:EM",
+        "8:es:EM",
+        "8:hi:EM",
+        "8:ru:EM",
+        "8:th:EM",
+        "8:tr:EM",
+        "10:ar:EM",
+        "10:hi:EM"
+      ]
+    },
+    {
+      "id": "C07",
+      "paper": "xnli",
+      "tables": [
+        "11"
+      ],
+      "question": "In Table 11 which language and metric combinations give gpt-4-32k an advantage of at least 15 points over both gpt-3.5-turbo and BLOOMZ?",
+      "status": "list",
+      "ids": [
+        "11:as:F1",
+        "11:bn:F1",
+        "11:gu:F1",
+        "11:hi:F1",
+        "11:hi:EM",
+        "11:ml:F1",
+        "11:pa:F1"
+      ]
+    },
+    {
+      "id": "C08",
+      "paper": "xnli",
+      "tables": [
+        "4"
+      ],
+      "question": "Table 4. Where does gpt-3.5-turbo (TT) reduce the error rate of gpt-3.5-turbo by at least 10% relative to the original? Error rate is 100 minus accuracy.",
+      "status": "list",
+      "ids": [
+        "4:bg:ACC",
+        "4:th:ACC"
+      ]
+    },
+    {
+      "id": "C09",
+      "paper": "ernie",
+      "tables": [
+        "1"
+      ],
+      "question": "In Table 1, which languages give ERNIE-M-LARGE at least 1.0 point more in Translate-Train-All than in Cross-lingual Transfer?",
+      "status": "list",
+      "ids": [
+        "1:fr:ACC",
+        "1:es:ACC",
+        "1:de:ACC",
+        "1:el:ACC",
+        "1:bg:ACC",
+        "1:ru:ACC",
+        "1:tr:ACC",
+        "1:ar:ACC",
+        "1:vi:ACC",
+        "1:th:ACC",
+        "1:zh:ACC",
+        "1:hi:ACC",
+        "1:sw:ACC",
+        "1:ur:ACC"
+      ]
+    },
+    {
+      "id": "C10",
+      "paper": "ernie",
+      "tables": [
+        "1"
+      ],
+      "question": "Table 1. Where is the gain from Cross-lingual Transfer to Translate-Train-All larger for ERNIE-M than for ERNIE-M-LARGE?",
+      "status": "list",
+      "ids": [
+        "1:en:ACC",
+        "1:fr:ACC",
+        "1:es:ACC",
+        "1:de:ACC",
+        "1:el:ACC",
+        "1:bg:ACC",
+        "1:tr:ACC",
+        "1:ar:ACC",
+        "1:vi:ACC",
+        "1:th:ACC",
+        "1:zh:ACC",
+        "1:hi:ACC",
+        "1:sw:ACC",
+        "1:ur:ACC"
+      ]
+    },
+    {
+      "id": "C11",
+      "paper": "distil",
+      "tables": [
+        "1"
+      ],
+      "question": "In Table 1 which individual tasks (exclude overall Score) show DistilBERT strictly beating ELMo and within 3 points of BERT-base in absolute value?",
+      "status": "list",
+      "ids": [
+        "1:MRPC:score",
+        "1:QNLI:score",
+        "1:QQP:score",
+        "1:STS-B:score"
+      ]
+    },
+    {
+      "id": "C12",
+      "paper": "distil",
+      "tables": [
+        "2"
+      ],
+      "question": "Верно ли, что DistilBERT (D) лучше BERT-base на IMDb в таблице 2?",
+      "status": "insufficient",
+      "ids": []
+    },
+    {
+      "id": "C13",
+      "paper": "xnli",
+      "tables": [
+        "4"
+      ],
+      "question": "In Table 4, is XLM-R Large strictly better than gpt-4-32k for every individual language?",
+      "status": "supported",
+      "ids": []
+    },
+    {
+      "id": "C14",
+      "paper": "xnli",
+      "tables": [
+        "6"
+      ],
+      "question": "В таблице 6 mT5-Base набирает не меньше, чем XLM-R Large, на каждом языке?",
+      "status": "refuted",
+      "ids": [
+        "6:de:ACC",
+        "6:es:ACC",
+        "6:ko:ACC",
+        "6:zh:ACC"
+      ]
+    },
+    {
+      "id": "C15",
+      "paper": "distil",
+      "tables": [
+        "2"
+      ],
+      "question": "Does DistilBERT (D) strictly outperform DistilBERT on both SQuAD metrics in Table 2?",
+      "status": "supported",
+      "ids": []
+    },
+    {
+      "id": "C16",
+      "paper": "xnli",
+      "tables": [
+        "8"
+      ],
+      "question": "Does mBERT beat mT5-Base on F1 for Finnish (fi) in Table 8?",
+      "status": "insufficient",
+      "ids": []
+    }
+  ]
+}

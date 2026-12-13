@@ -24,6 +24,9 @@ class Library:
                 CREATE TABLE IF NOT EXISTS sessions (
                     id TEXT PRIMARY KEY, selected TEXT REFERENCES papers(id), updated REAL DEFAULT (unixepoch('subsec'))
                 );
+                CREATE TABLE IF NOT EXISTS reference_papers (
+                    session TEXT PRIMARY KEY REFERENCES sessions(id), paper_id TEXT NOT NULL REFERENCES papers(id)
+                );
                 CREATE TABLE IF NOT EXISTS turns (
                     id INTEGER PRIMARY KEY, session TEXT NOT NULL REFERENCES sessions(id), data TEXT NOT NULL
                 );
@@ -69,7 +72,10 @@ class Library:
 
         return row[0] if row else None
 
-    def select(self, session: str, paper_id: str | None):
+    def select(self, session: str, paper_id: str | None, reference_id: str | None = None):
+        if reference_id and (not paper_id or paper_id == reference_id):
+            raise ValueError("Choose two distinct papers.")
+
         with self.connect() as db:
             db.execute(
                 """
@@ -79,19 +85,33 @@ class Library:
                 (session, paper_id),
             )
 
+            db.execute("DELETE FROM reference_papers WHERE session=?", (session,))
+            if reference_id:
+                db.execute("INSERT INTO reference_papers VALUES (?, ?)", (session, reference_id))
+
+    def reference(self, session: str) -> str | None:
+        with self.connect() as db:
+            row = db.execute("SELECT paper_id FROM reference_papers WHERE session=?", (session,)).fetchone()
+
+        return row[0] if row else None
+
     def selected(self, session: str) -> str | None:
         with self.connect() as db:
             row = db.execute("SELECT selected FROM sessions WHERE id=?", (session,)).fetchone()
 
         return row[0] if row else None
 
-    def state(self, session: str) -> tuple[str | None, str]:
+    def state(self, session: str) -> tuple[str | None, str | None, str]:
         with self.connect() as db:
             row = db.execute(
-                "SELECT selected, (SELECT max(id) FROM turns WHERE session=?) FROM sessions WHERE id=?", (session, session)
+                """
+                SELECT selected, paper_id, (SELECT max(id) FROM turns WHERE session=?)
+                FROM sessions LEFT JOIN reference_papers ON sessions.id=reference_papers.session WHERE sessions.id=?
+                """,
+                (session, session),
             ).fetchone()
 
-        return (row[0], f"{row[0] or ''}:{row[1] or 0}") if row else (None, ":0")
+        return (row[0], row[1], f"{row[0] or ''}:{row[1] or ''}:{row[2] or 0}") if row else (None, None, "::0")
 
     def save_turn(self, session: str, turn: dict):
         with self.connect() as db:
