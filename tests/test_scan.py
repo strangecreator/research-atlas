@@ -5,7 +5,7 @@ import pytest
 from atlas.schema import Row
 from atlas.scan import Scan, Series, select
 from atlas.predicate import InvalidCondition, compile_condition
-from atlas.planning import Plan, filter_input, check_boundary, resolve_filter
+from atlas.planning import Plan, check_units, filter_input, check_boundary, resolve_filter
 
 
 @pytest.mark.parametrize(
@@ -151,3 +151,25 @@ def test_absolute_tolerance_only_applies_to_the_requested_limit():
     check_boundary("Within 3 points, but less than 2 apart from C", "abs(a - b) <= 3 and abs(a - c) < 2")
     with pytest.raises(ValueError, match="includes equality"):
         check_boundary("Различаются не более чем на 1,5 пункта", "1.5 > abs(a-b)")
+
+
+@pytest.mark.parametrize(
+    "question,expect_avg",
+    [
+        ("Which languages are above the threshold?", False),
+        ("Для каких языков выполнено условие?", False),
+        ("Compare all languages excluding the average", False),
+        ("For each language and the overall average", True),
+    ],
+)
+def test_published_average_is_separate_from_individual_languages(paper, question, expect_avg):
+    paper.tables[0].columns[1].name = "Avg"
+    plan = Plan(action="scan", tables=["1"])
+    payload, _ = filter_input(question, plan, paper, None)
+
+    assert ("Avg" in payload["available_columns"]) == expect_avg
+
+    scan = Scan(variables={"a": Series(row="Alpha")}, condition="a > 75", tables=["1"], columns=["fr", "Avg"])
+    checked = check_units(scan, payload)
+
+    assert len(select(paper, checked).rows) == (2 if expect_avg else 1)

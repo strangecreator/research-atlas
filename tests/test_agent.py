@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from atlas.api import application
 from atlas.model import Completion
 from atlas.settings import Settings
+from atlas.schema import Row, Column
 from atlas.reading import Reading, citations
 from atlas.planning import planning_input, table_range
 
@@ -50,6 +51,44 @@ async def test_invalid_claims_retry_and_clarify(agent):
     assert answer["usage"]["input"] == 20
     assert "format_correction" in agent.model.requests[1]
     assert agent.running == {}
+
+
+async def test_three_named_rows_keep_both_bounds_even_if_first_plan_dropped_one(agent, paper):
+    table = paper.tables[0]
+    table.rows.append(Row(name="Beta (expert)", values=["90", "76.5"]))
+    with agent.library.connect() as db:
+        db.execute("UPDATE papers SET content=?", (paper.model_dump_json(),))
+
+    agent.model.replies.extend(
+        [
+            {"action": "verify", "claim": CLAIM},
+            {"variables": {"a": "A1", "b": "A2"}, "condition": "a > b", "quantifier": "all"},
+            {"variables": {"a": "A1", "b": "A2", "c": "A3"}, "condition": "b < a < c", "quantifier": "all"},
+        ]
+    )
+    answer = await agent.ask("first", "In Table 1, is Alpha above Beta but below Beta (expert) for every language?")
+
+    assert answer["selection"]["verdict"] == "refuted"
+    assert agent.model.requests[1]["required_rows"] == ["Alpha", "Beta", "Beta (expert)"]
+    assert "format_correction" in agent.model.requests[2]
+
+
+async def test_metrics_and_split_names_are_checked_before_verification(agent, paper):
+    paper.tables[0].columns = [Column(name=name, metric="F1") for name in ("Dev", "Test")]
+    paper.tables[0].rows[1].values[0] = None
+    with agent.library.connect() as db:
+        db.execute("UPDATE papers SET content=?", (paper.model_dump_json(),))
+
+    agent.model.replies.extend(
+        [
+            {"action": "verify", "claim": dict(CLAIM, columns=["F1"])},
+            {"action": "verify", "claim": dict(CLAIM, columns=["Dev"], metric="F1")},
+        ]
+    )
+
+    answer = await agent.ask("first", "In Table 1, does Alpha beat Beta on Dev F1?")
+    assert "format_correction" in agent.model.requests[1]
+    assert answer["result"]["gaps"] == ["Table 1: missing value for Dev (F1)."]
 
 
 async def test_no_document_never_produces_a_verdict(agent):

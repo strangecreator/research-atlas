@@ -24,6 +24,7 @@ from .planning import (
     FILTER,
     Plan,
     Clarification,
+    check_plan,
     check_units,
     table_range,
     filter_input,
@@ -172,14 +173,11 @@ class Agent:
     async def plan(self, state: State):
         message, paper = state["message"], state["paper"]
         payload = planning_input(message, paper, state["history"], state["reference"])
-        decision = await self.generate(state, "interpret-question", PLAN, payload, Plan)
+        decision = await self.generate(state, "interpret-question", PLAN, payload, lambda data: check_plan(data, message, paper))
 
         if decision.action in {"verify", "scan", "read", "outline"} and not paper:
             question = "Выберите PDF в панели Atlas или пришлите ссылку." if state["ru"] else "Choose a PDF in Atlas or paste a paper link."
             decision = Plan(action="clarify", question=question)
-
-        if decision.action == "verify" and (numbers := table_range(message)):
-            decision.claim.tables = numbers
 
         if decision.action == "verify" and relative_change(message):
             if decision.claim.tables:

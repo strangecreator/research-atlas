@@ -1,0 +1,712 @@
+[
+  {
+    "case": "C01",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 4.03,
+    "status": "list",
+    "ids": [
+      "4:ar:ACC",
+      "4:bg:ACC",
+      "4:de:ACC",
+      "4:en:ACC",
+      "4:es:ACC",
+      "4:hi:ACC",
+      "4:ru:ACC",
+      "4:th:ACC",
+      "4:ur:ACC",
+      "4:vi:ACC",
+      "4:zh:ACC"
+    ],
+    "usage": {
+      "input": 4249,
+      "output": 71
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "gpt-4-32k",
+          "group": "",
+          "source": "paper"
+        },
+        "b": {
+          "row": "XLM-R Large",
+          "group": "",
+          "source": "paper"
+        }
+      },
+      "condition": "b - a >= 3.5",
+      "tables": [
+        "4"
+      ],
+      "reference_table": "",
+      "metric": "ACC",
+      "columns": [],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C02",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 4.083,
+    "status": "list",
+    "ids": [
+      "6:de:ACC"
+    ],
+    "usage": {
+      "input": 4270,
+      "output": 55
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "gpt-3.5-turbo",
+          "group": "",
+          "source": "paper"
+        },
+        "b": {
+          "row": "gpt-3.5-turbo (TT)",
+          "group": "",
+          "source": "paper"
+        },
+        "c": {
+          "row": "gpt-4-32k",
+          "group": "",
+          "source": "paper"
+        }
+      },
+      "condition": "b > a and b < c",
+      "tables": [
+        "6"
+      ],
+      "reference_table": "",
+      "metric": "ACC",
+      "columns": [],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C03",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 4.079,
+    "status": "list",
+    "ids": [
+      "7:en:ACC",
+      "7:th:ACC"
+    ],
+    "usage": {
+      "input": 4242,
+      "output": 98
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "gpt-4-32k",
+          "group": "",
+          "source": "paper"
+        },
+        "b": {
+          "row": "gpt-4-32k (TT)",
+          "group": "",
+          "source": "paper"
+        }
+      },
+      "condition": "abs(a - b) <= 1",
+      "tables": [
+        "7"
+      ],
+      "reference_table": "",
+      "metric": "",
+      "columns": [
+        "en",
+        "et",
+        "ht",
+        "id",
+        "it",
+        "qu",
+        "sw",
+        "ta",
+        "th",
+        "tr"
+      ],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C04",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 4.496,
+    "status": "list",
+    "ids": [
+      "10:ar:F1",
+      "10:de:F1",
+      "10:hi:F1",
+      "10:vi:EM",
+      "10:vi:F1",
+      "8:ar:F1",
+      "8:th:EM",
+      "8:th:F1",
+      "8:tr:EM",
+      "8:tr:F1",
+      "8:vi:F1",
+      "9:bn:EM",
+      "9:id:EM"
+    ],
+    "usage": {
+      "input": 4295,
+      "output": 80
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "gpt-4-32k",
+          "group": "",
+          "source": "paper"
+        },
+        "b": {
+          "row": "mBERT",
+          "group": "",
+          "source": "paper"
+        },
+        "c": {
+          "row": "XLM-R Large",
+          "group": "",
+          "source": "paper"
+        }
+      },
+      "condition": "a - b >= 5 and a < c",
+      "tables": [
+        "8",
+        "9",
+        "10"
+      ],
+      "reference_table": "",
+      "metric": "",
+      "columns": [],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C05",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 3.12,
+    "status": "list",
+    "ids": [
+      "10:zh:F1",
+      "8:tr:F1",
+      "8:zh:F1",
+      "9:ar:F1",
+      "9:en:F1",
+      "9:fi:F1",
+      "9:id:F1"
+    ],
+    "usage": {
+      "input": 4265,
+      "output": 88
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "mBERT",
+          "group": "",
+          "source": "paper"
+        },
+        "b": {
+          "row": "mT5-Base",
+          "group": "",
+          "source": "paper"
+        },
+        "c": {
+          "row": "XLM-R Large",
+          "group": "",
+          "source": "paper"
+        }
+      },
+      "condition": "abs(b - c) < abs(b - a)",
+      "tables": [
+        "8",
+        "9",
+        "10"
+      ],
+      "reference_table": "",
+      "metric": "F1",
+      "columns": [],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C06",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 3.26,
+    "status": "list",
+    "ids": [
+      "10:ar:EM",
+      "10:hi:EM",
+      "8:de:EM",
+      "8:el:EM",
+      "8:es:EM",
+      "8:hi:EM",
+      "8:ru:EM",
+      "8:th:EM",
+      "8:tr:EM"
+    ],
+    "usage": {
+      "input": 4276,
+      "output": 75
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "gpt-4-32k",
+          "group": "",
+          "source": "paper"
+        },
+        "b": {
+          "row": "XLM-R Large",
+          "group": "",
+          "source": "paper"
+        }
+      },
+      "condition": "b - a > 12",
+      "tables": [
+        "8",
+        "9",
+        "10"
+      ],
+      "reference_table": "",
+      "metric": "EM",
+      "columns": [],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C07",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 3.073,
+    "status": "list",
+    "ids": [
+      "11:as:F1",
+      "11:bn:F1",
+      "11:gu:F1",
+      "11:hi:EM",
+      "11:hi:F1",
+      "11:ml:F1",
+      "11:pa:F1"
+    ],
+    "usage": {
+      "input": 4126,
+      "output": 77
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "gpt-4-32k",
+          "group": "",
+          "source": "paper"
+        },
+        "b": {
+          "row": "gpt-3.5-turbo",
+          "group": "",
+          "source": "paper"
+        },
+        "c": {
+          "row": "BLOOMZ",
+          "group": "",
+          "source": "paper"
+        }
+      },
+      "condition": "a - b >= 15 and a - c >= 15",
+      "tables": [
+        "11"
+      ],
+      "reference_table": "",
+      "metric": "",
+      "columns": [],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C08",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 2.995,
+    "status": "list",
+    "ids": [
+      "4:bg:ACC",
+      "4:th:ACC"
+    ],
+    "usage": {
+      "input": 4322,
+      "output": 66
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "gpt-3.5-turbo",
+          "group": "",
+          "source": "paper"
+        },
+        "b": {
+          "row": "gpt-3.5-turbo (TT)",
+          "group": "",
+          "source": "paper"
+        }
+      },
+      "condition": "(100 - b) <= (100 - a) * 0.9",
+      "tables": [
+        "4"
+      ],
+      "reference_table": "",
+      "metric": "",
+      "columns": [],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C09",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 3.44,
+    "status": "list",
+    "ids": [
+      "1:ar:ACC",
+      "1:bg:ACC",
+      "1:de:ACC",
+      "1:el:ACC",
+      "1:es:ACC",
+      "1:fr:ACC",
+      "1:hi:ACC",
+      "1:ru:ACC",
+      "1:sw:ACC",
+      "1:th:ACC",
+      "1:tr:ACC",
+      "1:ur:ACC",
+      "1:vi:ACC",
+      "1:zh:ACC"
+    ],
+    "usage": {
+      "input": 3607,
+      "output": 113
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "ERNIE-M-LARGE",
+          "group": "Translate-Train-All",
+          "source": "paper"
+        },
+        "b": {
+          "row": "ERNIE-M-LARGE",
+          "group": "Cross-lingual Transfer",
+          "source": "paper"
+        }
+      },
+      "condition": "a - b >= 1.0",
+      "tables": [
+        "1"
+      ],
+      "reference_table": "",
+      "metric": "",
+      "columns": [
+        "en",
+        "fr",
+        "es",
+        "de",
+        "el",
+        "bg",
+        "ru",
+        "tr",
+        "ar",
+        "vi",
+        "th",
+        "zh",
+        "hi",
+        "sw",
+        "ur"
+      ],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C10",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 2.861,
+    "status": "list",
+    "ids": [
+      "1:ar:ACC",
+      "1:bg:ACC",
+      "1:de:ACC",
+      "1:el:ACC",
+      "1:en:ACC",
+      "1:es:ACC",
+      "1:fr:ACC",
+      "1:hi:ACC",
+      "1:sw:ACC",
+      "1:th:ACC",
+      "1:tr:ACC",
+      "1:ur:ACC",
+      "1:vi:ACC",
+      "1:zh:ACC"
+    ],
+    "usage": {
+      "input": 3608,
+      "output": 81
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "ERNIE-M",
+          "group": "Cross-lingual Transfer",
+          "source": "paper"
+        },
+        "b": {
+          "row": "ERNIE-M",
+          "group": "Translate-Train-All",
+          "source": "paper"
+        },
+        "c": {
+          "row": "ERNIE-M-LARGE",
+          "group": "Cross-lingual Transfer",
+          "source": "paper"
+        },
+        "d": {
+          "row": "ERNIE-M-LARGE",
+          "group": "Translate-Train-All",
+          "source": "paper"
+        }
+      },
+      "condition": "(b - a) > (d - c)",
+      "tables": [
+        "1"
+      ],
+      "reference_table": "",
+      "metric": "",
+      "columns": [],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C11",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 3.236,
+    "status": "list",
+    "ids": [
+      "1:MRPC:score",
+      "1:QNLI:score",
+      "1:QQP:score",
+      "1:STS-B:score"
+    ],
+    "usage": {
+      "input": 1888,
+      "output": 76
+    },
+    "decision": {
+      "variables": {
+        "a": {
+          "row": "DistilBERT",
+          "group": "",
+          "source": "paper"
+        },
+        "b": {
+          "row": "ELMo",
+          "group": "",
+          "source": "paper"
+        },
+        "c": {
+          "row": "BERT-base",
+          "group": "",
+          "source": "paper"
+        }
+      },
+      "condition": "a > b and abs(a - c) <= 3",
+      "tables": [
+        "1"
+      ],
+      "reference_table": "",
+      "metric": "",
+      "columns": [],
+      "quantifier": "list"
+    }
+  },
+  {
+    "case": "C12",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 1.938,
+    "status": "insufficient",
+    "ids": [],
+    "usage": {
+      "input": 1087,
+      "output": 66
+    },
+    "decision": {
+      "left": "DistilBERT (D)",
+      "right": "BERT-base",
+      "left_group": "",
+      "right_group": "",
+      "tables": [
+        "2"
+      ],
+      "columns": [
+        "IMDb"
+      ],
+      "metric": "",
+      "op": ">",
+      "margin": "0",
+      "quantifier": "all"
+    }
+  },
+  {
+    "case": "C13",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 1.852,
+    "status": "supported",
+    "ids": [],
+    "usage": {
+      "input": 3267,
+      "output": 111
+    },
+    "decision": {
+      "left": "XLM-R Large",
+      "right": "gpt-4-32k",
+      "left_group": "",
+      "right_group": "",
+      "tables": [
+        "4"
+      ],
+      "columns": [
+        "en",
+        "ar",
+        "bg",
+        "de",
+        "el",
+        "es",
+        "fr",
+        "hi",
+        "ru",
+        "sw",
+        "th",
+        "tr",
+        "ur",
+        "vi",
+        "zh"
+      ],
+      "metric": "",
+      "op": ">",
+      "margin": "0",
+      "quantifier": "all"
+    }
+  },
+  {
+    "case": "C14",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 1.86,
+    "status": "refuted",
+    "ids": [
+      "6:de:ACC",
+      "6:es:ACC",
+      "6:ko:ACC",
+      "6:zh:ACC"
+    ],
+    "usage": {
+      "input": 3268,
+      "output": 66
+    },
+    "decision": {
+      "left": "mT5-Base",
+      "right": "XLM-R Large",
+      "left_group": "",
+      "right_group": "",
+      "tables": [
+        "6"
+      ],
+      "columns": [],
+      "metric": "",
+      "op": ">=",
+      "margin": "0",
+      "quantifier": "all"
+    }
+  },
+  {
+    "case": "C15",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 1.632,
+    "status": "supported",
+    "ids": [],
+    "usage": {
+      "input": 1086,
+      "output": 68
+    },
+    "decision": {
+      "left": "DistilBERT (D)",
+      "right": "DistilBERT",
+      "left_group": "",
+      "right_group": "",
+      "tables": [
+        "2"
+      ],
+      "columns": [
+        "SQuAD"
+      ],
+      "metric": "",
+      "op": ">",
+      "margin": "0",
+      "quantifier": "all"
+    }
+  },
+  {
+    "case": "C16",
+    "method": "atlas",
+    "model": "deepseek-v4-pro",
+    "exact": true,
+    "seconds": 2.5,
+    "status": "insufficient",
+    "ids": [],
+    "usage": {
+      "input": 3264,
+      "output": 73
+    },
+    "decision": {
+      "left": "mBERT",
+      "right": "mT5-Base",
+      "left_group": "",
+      "right_group": "",
+      "tables": [
+        "8"
+      ],
+      "columns": [
+        "fi"
+      ],
+      "metric": "F1",
+      "op": ">",
+      "margin": "0",
+      "quantifier": "all"
+    }
+  }
+]

@@ -11,6 +11,8 @@ The [16 questions](cases.json) ask for complete sets of results, counterexamples
 
 The agent improved exact match over a single prompt to the same DeepSeek model by nine questions on the first run. Claude reached the same score as the revised agent on both repeats. The useful difference for a reader is that Atlas also provides the formula, the cells behind every comparison and links to the original pages.
 
+We also tested [ten additional questions on six other tables](transfer/README.md). Atlas answered 9/10, direct DeepSeek 3/10 and direct Claude 10/10. After reviewing those errors, one more [regression run](results/scope-retest/atlas.json) on the original questions scored 16/16.
+
 ## What the comparison measures
 
 - The [original code and questions](https://github.com/strangecreator/research-atlas/tree/d5c2b4a) were committed before the first run. The parser had already been checked on these layouts. The questions include 11 filters and five claims, two with unavailable evidence. The reference sets use a separate PDFium text extraction and decimal calculations, with individual checks for the verdicts.

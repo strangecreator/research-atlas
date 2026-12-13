@@ -20,4 +20,8 @@ Atlas improved on direct DeepSeek by six answers. Claude scored highest. Each di
 
 These examples show what the exact-match metric misses. It measures the returned IDs and status. Only Atlas exposes the formula used internally, so the recorded decisions also allow a separate review of the interpretation.
 
+## Follow-up after inspecting the errors
+
+The planner now separates individual results from aggregate columns, checks metric and split labels before a two-row comparison, and routes questions with three named rows through the expression interpreter. In [one rerun](results/scope-retest/atlas.json) it returned 10/10 exact answers. This is a regression test on familiar questions. The saved T07 decision omitted the English training column from the evaluation scope, which left the answer set unchanged. For T09 it selected Dev F1 and for T10 it checked both human baselines.
+
 Run `uv run python eval/check.py --transfer --replay` to download the papers and replay the recorded decisions. For a fresh model run use `uv run python eval/run.py atlas --transfer --output .atlas/transfer`. The other methods accept the same flag.
