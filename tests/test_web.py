@@ -10,6 +10,7 @@ from playwright.async_api import expect, async_playwright
 
 from atlas.api import application
 from atlas.settings import Settings
+from atlas.search import Hit, SearchResults
 
 CLAIM = {"left": "Alpha", "right": "Beta", "op": ">", "tables": ["1"]}
 
@@ -73,6 +74,33 @@ async def test_chat_to_source_table(tmp_path, agent):
         await desk.locator('[data-action="new"]').click()
         await expect(desk.locator("#welcome")).to_be_visible()
         assert not errors
+
+        await browser.close()
+
+
+@pytest.mark.browser
+async def test_search_opens_at_the_first_result_and_selection_closes_panel(tmp_path, agent, paper):
+    class ManyResults:
+        async def search(self, query, engine):
+            hits = [Hit(title=f"Paper {i}", url=paper.source, detail="A. Author") for i in range(1, 9)]
+            return SearchResults(query=query, engine=engine, link="https://arxiv.org/", hits=hits)
+
+    agent.search = ManyResults()
+    agent.model.replies.append({"action": "search", "query": "embeddings"})
+
+    async with web(application(Settings(tmp_path), agent)) as url, async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        desk = await browser.new_page(viewport={"width": 1280, "height": 640})
+        panel = await browser.new_page(viewport={"width": 585, "height": 740})
+        await desk.goto(url + "/?session=find")
+        await panel.goto(url + "/?panel=1&session=find")
+        await desk.locator("#question").fill("Find papers about embeddings.")
+        await desk.locator("#question").press("Enter")
+
+        await expect(desk.locator("#thread .hit").first).to_be_in_viewport(ratio=0.95)
+        await panel.locator("#library .hit").first.click()
+        await expect(panel.locator("#document h2")).to_have_text(paper.title)
+        await expect(panel.locator("#library")).to_be_hidden()
 
         await browser.close()
 

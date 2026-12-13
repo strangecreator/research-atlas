@@ -63,6 +63,12 @@ function renderChat() {
   const turns = state.turns.map(answer).join('')
   const pending = state.pending ? userMessage(state.pending) : ''
   $('#thread').innerHTML = turns || pending ? turns + pending : welcome(state.paper)
+
+  if (!pending && state.turns.at(-1)?.search) {
+    $('#thread article:last-child')?.scrollIntoView({ block: 'start' })
+    return
+  }
+
   $('#conversation').scrollTop = $('#conversation').scrollHeight
 }
 
@@ -101,6 +107,7 @@ async function refresh(force = false) {
       state.reference = response.reference ? await api('papers/' + response.reference) : null
     }
 
+    const previous = state.turns.at(-1)
     state.revision = response.revision
     state.turns = response.turns
 
@@ -110,7 +117,7 @@ async function refresh(force = false) {
     selectTurn(relevant.at(-1))
     if (last?.action === 'outline' && last.paper_id === state.paper?.id) state.tab = 'outline'
 
-    if (last?.action === 'search' && panel && !$('#library').open) {
+    if (last?.search && previous?.id !== last.id && panel && !$('#library').open) {
       openLibrary()
       showResults($('#catalog .library-wrap'), last.search)
     }

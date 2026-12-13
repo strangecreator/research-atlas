@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+  <title>Research Atlas · Langfuse</title>
+  <style>{{style}}</style>
+</head>
+<body>
+  <header>
+    <div class="brand">{{mark}}Research Atlas</div>
+    <span class="product">Langfuse</span>
+    <div class="space"></div>
+    <span id="offline"></span>
+    <button id="language"></button>
+    <button id="save">↓ JSON</button>
+  </header>
+  <main>
+    <aside>
+      <h2 id="queries"></h2>
+      <nav id="list"></nav>
+    </aside>
+    <section>
+      <div id="stamp"></div>
+      <h1 id="question"></h1>
+      <div id="meta"></div>
+      <h2 id="steps"></h2>
+      <div id="spans"></div>
+      <div id="focus"></div>
+      <div id="stats"></div>
+      <div id="data">
+        <article><h2 id="in-title"></h2><pre id="in"></pre></article>
+        <article><h2 id="out-title"></h2><pre id="out"></pre></article>
+      </div>
+      <footer id="trace"></footer>
+    </section>
+  </main>
+  <script id="payload" type="application/json">{{traces}}</script>
+  <script>{{script}}</script>
+</body>
+</html>

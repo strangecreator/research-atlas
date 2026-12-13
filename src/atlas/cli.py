@@ -19,6 +19,11 @@ def main():
 
     commands.add_parser("serve", help="Run the local chat and paper reader")
     commands.add_parser("mcp", help="Expose the running reader to an MCP client over stdio")
+    export = commands.add_parser("export", help="Save selected Langfuse traces as a standalone HTML viewer and JSON")
+    export.add_argument("--session", action="append", default=[], help="Export all traced questions in this Atlas session")
+    export.add_argument("--trace", action="append", default=[], help="Export this Langfuse trace ID")
+    export.add_argument("--output", type=Path, default=Path(".atlas/export"))
+
     ask = commands.add_parser("ask", help="Discuss a paper or search the literature")
     ask.add_argument("message")
     ask.add_argument("--session", default="terminal")
@@ -45,6 +50,16 @@ def main():
         return
 
     config = Settings.load()
+    if args.action == "export":
+        from .export import save_traces
+
+        try:
+            print(save_traces(config, args.output, args.session, args.trace))
+        except ValueError as error:
+            parser.error(str(error))
+
+        return
+
     if args.action == "ask":
         from .agent import Agent
 
