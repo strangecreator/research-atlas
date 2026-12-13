@@ -26,7 +26,7 @@ uv run atlas verify 0fd30b1eaa95089ef33d '{"left":"XLM-R","right":"mBERT","op":"
 
 The example ID is the first 20 hexadecimal digits of the downloaded PDF's SHA-256 hash. If the publisher changes the PDF, use the ID printed by `atlas add`.
 
-Run the offline suite with `uv run pytest -m "not live"`. The full suite also checks the published PDFs from [BERT](https://aclanthology.org/N19-1423/), [XLM-R](https://aclanthology.org/2020.acl-main.747/) and XTREME.
+Run unit tests with `uv run pytest -m "not live and not browser"`. The full suite also checks the published PDFs from [BERT](https://aclanthology.org/N19-1423/), [XLM-R](https://aclanthology.org/2020.acl-main.747/) and XTREME.
 
 ## Ask a question
 
@@ -42,3 +42,17 @@ uv run atlas ask "What about Korean exact match in Table 14 alone?"
 Local tracing is optional. The Docker Compose stack creates a project at [Langfuse](http://127.0.0.1:3106/project/research-atlas). The generated email and password are in `.atlas/langfuse.env`. Use `uv run python scripts/langfuse.py down` to stop it and retain the data. Use `ATLAS_TRACING=off` when working without the stack.
 
 The FastAPI service starts with `uv run atlas serve` on 127.0.0.1:8765. The optional stdio bridge `uv run atlas mcp` exposes the running library, browser search, paper import, inspection and numerical verification to an MCP client.
+
+## Use the reader
+
+Run `uv run atlas serve` and open [Research Atlas](http://127.0.0.1:8765). Choose a sample, paste a link, upload a text PDF, or search for an article. Search uses Playwright to visit arXiv, Bing or DuckDuckGo. If the site shows a challenge, open the search in your browser and paste the resulting article link.
+
+Select an evidence row to inspect the paired cells. The page button opens the original PDF with markers drawn at the extracted glyph positions. The CSV button exports all pairs from the comparison. With only the local reader enabled, open **Tables** and choose **Compare rows**.
+
+### DeepSeek Harness
+
+With the server running, open a second terminal and run `uv run python scripts/harness.py`. The launcher uses the installed `dsh` binary or the macOS app bundle. Set `DSH_BIN` to an absolute path for other installations. The plugin targets [DeepSeek Harness v0.2.2-rc.1](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.1).
+
+Start a conversation using the **Research Atlas** model. Try “Open the XTREME supplement” and click **Atlas** in the conversation header. The sidebar follows the active session. Use **Outline**, **Tables**, **Evidence** and **Source** to inspect the answer. The launcher writes its profile under `.atlas/harness`. The provider forwards the current user text to the local agent. Upload PDFs through the Atlas panel.
+
+Run `uv run pytest` for the Python and browser checks, including requests to public publishers. Use `node --test harness/test.js` with Node.js 22+ for the adapter checks.

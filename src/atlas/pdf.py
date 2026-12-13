@@ -38,6 +38,7 @@ class Line(NamedTuple):
     y: float
     right: float
     bottom: float
+    chars: tuple = ()
 
 
 def clean(text: str) -> str:
@@ -45,8 +46,44 @@ def clean(text: str) -> str:
 
 
 def lines(region) -> list[Line]:
-    data = region.extract_text_lines(x_tolerance=1.5, y_tolerance=3, return_chars=False)
-    return [Line(clean(item["text"]), item["x0"], item["top"], item["x1"], item["bottom"]) for item in data]
+    data = region.extract_text_lines(x_tolerance=1.5, y_tolerance=3, return_chars=True)
+    return [Line(clean(r["text"]), r["x0"], r["top"], r["x1"], r["bottom"], tuple(r["chars"])) for r in data]
+
+
+def cell_boxes(line: Line, scores: list[str], width: float, height: float) -> list[tuple]:
+    """Align the exact trailing score string to glyphs, including both halves of a paired metric."""
+    if not line.chars:
+        return []
+
+    chars = [(text, char) for char in line.chars if (text := clean(char["text"]))]
+    suffix = "".join(scores)
+    content = "".join(text for text, _ in chars)
+
+    if not content.endswith(suffix) or any(len(text) != 1 for text, _ in chars):
+        return []
+
+    offset = len(chars) - len(suffix)
+    boxes = []
+    for value in scores:
+        parts = value.split("/") if value != "N/A" else [value]
+
+        for part in parts:
+            points = [char for _, char in chars[offset : offset + len(part)]]
+            if not points:
+                return []
+
+            box = (
+                min(c["x0"] for c in points) / width,
+                min(c["top"] for c in points) / height,
+                max(c["x1"] for c in points) / width,
+                max(c["bottom"] for c in points) / height,
+            )
+            boxes.append(tuple(round(value, 6) for value in box))
+            offset += len(part) + 1
+
+        offset -= 1
+
+    return boxes
 
 
 def headings(data: list[Line], page: int) -> list[Section]:
@@ -220,10 +257,11 @@ def detect_tables(data: list[Line], page: int, width: float, height: float, *, h
             if not sublabels:
                 values = ["-/-" if i in paired and value in {"-", "–", "—", "N/A"} else value for i, value in enumerate(values)]
 
+            boxes = cell_boxes(line, values, width, height)
             values = [score(v) for value in values for v in (value.split("/") if value != "N/A" else [value])]
 
             if len(values) == len(cols):
-                rows.append(Row(name=name, group=setting, values=values, top=round(line.y / height, 5)))
+                rows.append(Row(name=name, group=setting, values=values, top=round(line.y / height, 5), boxes=boxes))
 
         if len(rows) < 2:
             continue

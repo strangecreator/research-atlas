@@ -88,6 +88,12 @@ async def test_xtreme_from_publisher(tmp_path):
 
     largest = min(failures, key=lambda cell: cell.delta)
     assert (largest.table, largest.name, largest.metric, largest.page) == ("14", "ko", "EM", 7)
+    table = next(t for t in paper.tables if t.id == largest.table_id)
+    row = table.rows[largest.left_index]
+    box = row.boxes[largest.column_index]
+    assert 0.56 < box[0] < box[2] < 0.62
+    assert row.boxes[largest.column_index - 1][2] < box[0]
+
     assert (largest.left, largest.right, largest.delta) == (Decimal("10.9"), Decimal("50.0"), Decimal("-39.1"))
 
 

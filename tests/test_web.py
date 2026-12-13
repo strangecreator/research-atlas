@@ -1,0 +1,96 @@
+"""Exercise browser UI and panel synchronization on an isolated local database."""
+
+import socket
+import asyncio
+from contextlib import asynccontextmanager
+
+import pytest
+import uvicorn
+from playwright.async_api import expect, async_playwright
+
+from atlas.api import application
+from atlas.settings import Settings
+
+CLAIM = {"left": "Alpha", "right": "Beta", "op": ">", "tables": ["1"]}
+
+
+@asynccontextmanager
+async def web(app):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(app, log_level="error", ws="none"))
+        task = asyncio.create_task(server.serve(sockets=[sock]))
+
+        try:
+            async with asyncio.timeout(6):
+                while not server.started:
+                    await asyncio.sleep(0.01)
+
+            yield f"http://127.0.0.1:{port}"
+        finally:
+            server.should_exit = True
+            await task
+
+
+@pytest.mark.browser
+async def test_chat_to_source_table(tmp_path, agent):
+    app = application(Settings(tmp_path), agent)
+    agent.model.replies.append({"action": "verify", "claim": CLAIM})
+    errors = []
+
+    async with web(app) as url, async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        desk = await browser.new_page(viewport={"width": 1350, "height": 840})
+        panel = await browser.new_page(viewport={"width": 380, "height": 810})
+
+        for page in [desk, panel]:
+            page.on("pageerror", lambda error: errors.append(str(error)))
+
+        await desk.goto(url + "/?session=first")
+        await panel.goto(url + "/?panel=1&session=first")
+        await expect(panel.locator("#chat")).to_be_hidden()
+        await expect(desk.locator("#document h2")).to_have_text("Embedding methods")
+        await desk.locator("#question").fill("Does Alpha beat Beta in every language in Table 1?")
+        await desk.locator("#question").press("Enter")
+        await expect(desk.locator(".verdict")).to_have_text("Supported")
+        await expect(panel.locator(".comparisons tbody tr")).to_have_count(2)
+        await panel.locator(".jump").first.click()
+        await expect(panel.locator("td.mark")).to_have_count(2)
+        assert not await panel.evaluate("document.documentElement.scrollWidth > innerWidth")
+
+        await desk.select_option("#filter", "fail")
+        await expect(desk.locator(".comparisons tbody tr")).to_have_count(0)
+        async with desk.expect_download() as downloaded:
+            await desk.locator('[data-action="download"]').click()
+
+        path = await (await downloaded.value).path()
+        assert len(path.read_text().splitlines()) == 3
+
+        await panel.locator('[data-action="compare"]').click()
+        await panel.locator("#compare button").click()
+        await expect(panel.locator(".verdict")).to_have_text("Supported")
+        await desk.locator('[data-action="new"]').click()
+        await expect(desk.locator("#welcome")).to_be_visible()
+        assert not errors
+
+        await browser.close()
+
+
+@pytest.mark.browser
+async def test_mobile_library_and_search(tmp_path, agent):
+    app = application(Settings(tmp_path), agent)
+    async with web(app) as url, async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        page = await browser.new_page(viewport={"width": 375, "height": 805})
+        await page.goto(url)
+        await page.locator('#switch [data-action="paper"]').click()
+        await page.locator(".find-input input").fill("Embedding methods")
+        await page.locator(".find button").click()
+        await page.locator(".hit").click()
+        await expect(page.locator("#document h2")).to_have_text("Embedding methods")
+        await page.locator('[data-id="tables"]').click()
+        await expect(page.locator(".cells tbody tr")).to_have_count(2)
+        assert not await page.evaluate("document.documentElement.scrollWidth > innerWidth")
+
+        await browser.close()

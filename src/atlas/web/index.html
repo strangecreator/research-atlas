@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f3">
+  <title>Research Atlas</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/assets/reader.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <header id="masthead">
+    <div class="brand"><img src="/assets/mark.svg" alt="" width="34" height="34">Research Atlas</div>
+    <div id="environment"></div>
+    <div class="spacer"></div>
+    <button class="plain" data-action="library"><i data-icon="books"></i>Library</button>
+    <button class="bordered" data-action="new"><i data-icon="plus"></i>New chat</button>
+  </header>
+  <nav id="switch" aria-label="Workspace">
+    <button data-action="chat">Conversation</button>
+    <button data-action="paper">Paper</button>
+  </nav>
+
+  <main>
+    <section id="chat" aria-label="Conversation">
+      <div id="conversation" tabindex="0">
+        <div id="thread" role="log" aria-live="polite"></div>
+        <div id="progress" role="status"></div>
+      </div>
+      <form id="composer">
+        <textarea id="question" aria-label="Ask Research Atlas" maxlength="4000" rows="2" placeholder="Ask a question or paste a paper link…"></textarea>
+        <footer>
+          <button type="button" class="icon" data-action="upload" title="Add PDF" aria-label="Add PDF"><i data-icon="clip"></i></button>
+          <button type="button" class="muted" data-action="library"><i data-icon="search"></i>Find paper</button>
+          <span class="spacer"></span>
+          <button class="send" type="submit" title="Send message" aria-label="Send message" disabled><i data-icon="up"></i></button>
+        </footer>
+      </form>
+      <div id="model"></div>
+    </section>
+    <section id="desk" aria-label="Paper reader">
+      <header id="document"></header>
+      <nav id="tabs" aria-label="Paper views"></nav>
+      <div id="view" tabindex="0"></div>
+    </section>
+  </main>
+
+  <dialog id="library" aria-labelledby="library-title">
+    <header>
+      <h2 id="library-title">Paper library</h2>
+      <button data-action="close" class="icon" aria-label="Close"><i data-icon="close"></i></button>
+    </header>
+    <div id="catalog"></div>
+  </dialog>
+  <input id="upload" type="file" accept=".pdf,application/pdf" hidden>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

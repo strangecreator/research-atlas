@@ -1,0 +1,21 @@
+{
+  "name": "dsh-research-atlas",
+  "version": "0.1.0",
+  "description": "Research Atlas chat adapter and evidence reader for DeepSeek Harness",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

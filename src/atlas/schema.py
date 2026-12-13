@@ -26,6 +26,7 @@ class Row(BaseModel):
     group: str = ""
     values: list[Decimal | None]
     top: float | None = None
+    boxes: list[tuple[float, float, float, float]] = []
 
 
 class Table(BaseModel):
@@ -41,6 +42,9 @@ class Table(BaseModel):
     def check_width(self):
         if any(len(row.values) != len(self.columns) for row in self.rows):
             raise ValueError("A score must have exactly one column.")
+
+        if any(row.boxes and len(row.boxes) != len(self.columns) for row in self.rows):
+            raise ValueError("Cell coordinates must align with the columns.")
 
         return self
 

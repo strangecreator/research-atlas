@@ -1,6 +1,7 @@
 """Loopback HTTP interface shared by the reader and the DeepSeek Harness plugin."""
 
 import asyncio
+from pathlib import Path
 from typing import Annotated
 from contextlib import asynccontextmanager
 
@@ -8,7 +9,8 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .agent import Agent
@@ -19,6 +21,7 @@ from .model import ModelError
 from .settings import Settings
 from .pdf import MAX_BYTES, PDFError, render_page
 
+WEB = Path(__file__).parent / "web"
 Session = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_.:-]{1,140}$")]
 
 
@@ -99,6 +102,10 @@ def application(config: Settings | None = None, agent: Agent | None = None) -> F
 
         return paper
 
+    @app.get("/")
+    async def index():
+        return FileResponse(WEB / "index.html")
+
     @app.get("/api/status")
     async def status():
         return {"model": agent.model.name, "configured": bool(config.api_key), "tracing": bool(agent.client)}
@@ -178,4 +185,5 @@ def application(config: Settings | None = None, agent: Agent | None = None) -> F
         library.select(session_id, request.paper_id)
         return {"selected": request.paper_id}
 
+    app.mount("/assets", StaticFiles(directory=WEB), name="assets")
     return app
