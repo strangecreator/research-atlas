@@ -24,6 +24,11 @@ def main():
     export.add_argument("--trace", action="append", default=[], help="Export this Langfuse trace ID")
     export.add_argument("--output", type=Path, default=Path(".atlas/export"))
 
+    replay = commands.add_parser("replay", help="Check a Langfuse export against the original PDFs without calling a model")
+    replay.add_argument("report", type=Path, help="Path to Langfuse.json from atlas export")
+    replay.add_argument("--fetch", action="store_true", help="Download missing papers from supported publishers")
+    replay.add_argument("--output", type=Path, help="Write all recovered comparisons and quotations to a new JSON file")
+
     ask = commands.add_parser("ask", help="Discuss a paper or search the literature")
     ask.add_argument("message")
     ask.add_argument("--session", default="terminal")
@@ -50,6 +55,16 @@ def main():
         return
 
     config = Settings.load()
+    if args.action == "replay":
+        from .replay import replay_file
+
+        try:
+            asyncio.run(replay_file(Library(config.home), args.report, args.fetch, args.output))
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+
+        return
+
     if args.action == "export":
         from .export import save_traces
 

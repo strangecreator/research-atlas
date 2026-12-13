@@ -93,6 +93,18 @@ uv run atlas export --session comparison --output .atlas/review
 
 Open `.atlas/review/Langfuse.html` offline to inspect each step. The viewer includes the data from `Langfuse.json`. Repeat `--trace` with selected trace IDs or `--session` with session names to combine multiple conversations.
 
+### Replay evidence without a model key
+
+```sh
+uv run atlas replay .atlas/review/Langfuse.json --fetch --output .atlas/recovered.json
+```
+
+Replay reads the original PDFs from the local library. The optional `--fetch` flag allows downloads of missing papers from supported publishers. The command checks each PDF's content ID, extracts the data again, executes the saved tool inputs and checks the result and final answer against the trace. The optional output file includes every recovered comparison and quotation. Use a new filename on each run.
+
+This tests reproducibility given the recorded interpretation. Review the formula and research context to judge that interpretation. Search rankings and requests for clarification remain recorded observations.
+
+### What leaves the computer
+
 - The local service binds to loopback. `ATLAS_HOME` defaults to `.atlas` and holds the library, sessions and local configuration.
 - Chat sends user questions, document labels and, for text answers, retrieved excerpts to the configured model provider. Search sends queries to the chosen site.
 - Langfuse records questions, answers, model decisions, tool summaries, timings and token counts. Review those contents before sharing an export.

@@ -91,6 +91,44 @@ def verification(result: Result, paper: Paper, ru: bool) -> str:
     return "\n\n".join(lines)
 
 
+def comparison_summary(result: Result) -> dict:
+    rows = result.cells
+    failures = [cell for cell in rows if not cell.passed]
+    examples = sorted(failures or rows, key=lambda x: -abs(x.delta))[:3]
+
+    return {
+        "verdict": result.verdict,
+        "pairs": len(rows),
+        "passed": len(rows) - len(failures),
+        "failed": len(failures),
+        "pages": sorted({cell.page for cell in rows}),
+        "gaps": result.gaps,
+        "examples": [cell.model_dump(mode="json") for cell in examples],
+    }
+
+
+def selection_summary(selection: Selection) -> dict:
+    return {
+        "aligned": len(selection.rows),
+        "matched": sum(item.matched for item in selection.rows),
+        "verdict": selection.verdict,
+        "gaps": selection.gaps,
+    }
+
+
+def supported_text(answer: str, quotes: list[dict], paper: Paper, ru: bool) -> dict:
+    if not quotes or not answer or re.search(r"(?:https?://|\]\()", answer):
+        message = (
+            "В найденных фрагментах недостаточно подтверждений. Уточните вопрос или раздел."
+            if ru
+            else "The retrieved passages give insufficient evidence. Try a more specific question or section."
+        )
+        return {"answer": message, "quotes": []}
+
+    refs = [f"> {inline(q['text'])} ({reference(paper, q['page'], ru)})" for q in quotes]
+    return {"answer": answer + "\n\n" + "\n\n".join(refs), "quotes": quotes}
+
+
 def outline(paper: Paper, ru: bool) -> str:
     title = inline(paper.title)
     size = paper.summary()

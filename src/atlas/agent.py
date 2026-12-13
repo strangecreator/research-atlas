@@ -207,17 +207,7 @@ class Agent:
 
         with state["trace"].step("verify-cells", claim.model_dump(mode="json")) as step:
             result = verify(paper, claim)
-            rows = result.cells
-            failures = [cell for cell in rows if not cell.passed]
-            step.update(
-                verdict=result.verdict,
-                pairs=len(rows),
-                passed=len(rows) - len(failures),
-                failed=len(failures),
-                pages=sorted({cell.page for cell in rows}),
-                gaps=result.gaps,
-                examples=[c.model_dump(mode="json") for c in sorted(failures or rows, key=lambda x: -abs(x.delta))[:3]],
-            )
+            step.update(report.comparison_summary(result))
 
         return {"response": {"answer": report.verification(result, paper, state["ru"]), "result": result.model_dump(mode="json")}}
 
@@ -243,12 +233,7 @@ class Agent:
 
         with state["trace"].step("align-and-filter", scan.model_dump(mode="json")) as step:
             selection = select(paper, scan, reference)
-            step.update(
-                aligned=len(selection.rows),
-                matched=sum(item.matched for item in selection.rows),
-                verdict=selection.verdict,
-                gaps=selection.gaps,
-            )
+            step.update(report.selection_summary(selection))
 
         answer = report.selection_report(selection, paper, reference, state["ru"])
         return {"response": {"answer": answer, "selection": selection.model_dump(mode="json")}}
@@ -277,16 +262,7 @@ class Agent:
             quotes = citations(reading, snippets)
             step.update(matches=len(quotes), pages=[q["page"] for q in quotes])
 
-        if not quotes or not reading.answer or re.search(r"(?:https?://|\]\()", reading.answer):
-            answer = (
-                "В найденных фрагментах недостаточно подтверждений. Уточните вопрос или раздел."
-                if state["ru"]
-                else ("The retrieved passages give insufficient evidence. Try a more specific question or section.")
-            )
-            return {"response": {"answer": answer, "quotes": []}}
-
-        refs = [f"> {report.inline(q['text'])} ({report.reference(paper, q['page'], state['ru'])})" for q in quotes]
-        return {"response": {"answer": reading.answer + "\n\n" + "\n\n".join(refs), "quotes": quotes}}
+        return {"response": report.supported_text(reading.answer, quotes, paper, state["ru"])}
 
     async def outline(self, state: State):
         paper = state["paper"]

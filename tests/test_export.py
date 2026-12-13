@@ -5,8 +5,8 @@ import pytest
 from playwright.async_api import expect, async_playwright
 
 from atlas.library import Library
-from atlas.export import save_traces
 from atlas.settings import Settings
+from atlas.export import save_traces
 
 TRACE = "1" * 32
 QUESTION = "Read the literal string </script><b>table</b>."
