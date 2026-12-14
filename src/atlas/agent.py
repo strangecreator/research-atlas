@@ -23,7 +23,6 @@ from .sources import SAMPLES, FetchError, pdf_url, fetch_pdf
 from .planning import (
     PLAN,
     FILTER,
-    HISTORY_LIMIT,
     Plan,
     Clarification,
     check_plan,
@@ -416,7 +415,7 @@ class Agent:
                 session=session,
                 ru=report.russian(message),
                 trace=trace,
-                history=self.library.turns(session, HISTORY_LIMIT),
+                history=self.library.history(session),
             )
 
             with trace.run(session, message) as output:

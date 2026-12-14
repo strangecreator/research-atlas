@@ -42,8 +42,10 @@ The paper reader, **Tables → Compare rows**, PDF viewer and structured CLI com
 
 ## Conversation memory
 
-Atlas stores exchanges in SQLite under the chat's session ID. It uses up to eight recent exchanges, including its own replies and questions.
-Long messages are shortened. The selected papers persist across reloads. **New chat** starts a separate conversation with the same PDF library.
+Atlas saves the full chat in SQLite and restores it on reload. The model receives both sides of the conversation in order.
+The dialogue budget is about 64,000 characters, including space for metadata. Longer chats keep the most recent complete exchanges in the prompt.
+Search and comparison results are condensed. Scores are checked against the selected paper on each turn.
+**New chat** starts a separate conversation with the same PDF library.
 The terminal keeps context between calls using the same `--session` value. Harness uses a separate session for each conversation.
 
 Try asking “Which tools do you have?” and then “Which of those work across two papers?”
@@ -148,7 +150,7 @@ Conversation replies, search rankings and requests for clarification remain reco
 ### What leaves the computer
 
 - The local service binds to loopback. `ATLAS_HOME` defaults to `.atlas` and holds the library, sessions and local configuration.
-- Chat sends the question, recent dialogue, document labels and, for text answers, retrieved excerpts to the configured model provider.
+- Chat sends the question, conversation history within the dialogue budget, document labels and, for text answers, retrieved excerpts to the configured model provider.
   A literature review also sends candidate titles and snippets to the model. Search sends queries to the chosen site.
 - Langfuse records questions, answers, model decisions, tool summaries, timings and token counts. Review those contents before sharing an export.
 

@@ -5,7 +5,7 @@ import json
 from atlas.agent import Agent
 from atlas.settings import Settings
 from atlas.replay import replay_file
-from atlas.planning import HISTORY_LIMIT, planning_input
+from atlas.planning import DIALOGUE_BUDGET, planning_input
 
 
 async def test_clarification_persists_after_restart_and_stays_in_its_chat(agent, tmp_path):
@@ -35,18 +35,38 @@ async def test_clarification_persists_after_restart_and_stays_in_its_chat(agent,
     assert "dialogue" not in restarted.model.requests[-1]
 
 
-def test_shortened_history_has_a_bound_and_keeps_both_ends():
-    turns = [
-        {"message": f"{i} " + "x" * 4000 + " end", "answer": "y" * 3000 + " done", "action": "chat", "trace_url": "private"}
-        for i in range(HISTORY_LIMIT + 2)
-    ]
+async def test_long_chat_reaches_the_planner_and_survives_reload(agent):
+    for i in range(40):
+        agent.library.save_turn("long", {"message": f"Step {i}", "answer": "acknowledged", "action": "chat"})
+
+    message = "a" * 800 + "important detail" + "b" * 600
+    reply = "x" * 1050
+    agent.library.save_turn("long", {"message": message, "answer": reply, "steps": ["private"], "trace_url": "private"})
+    agent.model.replies.append({"action": "chat", "answer": "Step 0"})
+    await agent.ask("long", "What did I say first?")
+
+    history = agent.model.requests[-1]["dialogue"]
+    assert len(history) == 41
+    assert history[0]["user"] == "Step 0"
+    assert history[-1]["user"] == message
+    assert history[-1]["assistant"] == reply
+    assert "private" not in str(history)
+    assert len(agent.library.turns("long")) == 42
+
+
+def test_budget_prefers_complete_recent_exchanges():
+    turns = [{"message": f"{i} " + "x" * 4000, "answer": "y" * 3000, "action": "chat"} for i in range(20)]
     messages = planning_input("Follow up", None, turns)["dialogue"]
-    assert len(messages) == HISTORY_LIMIT
-    assert messages[0]["user"].startswith("2 ")
-    assert len(messages[-1]["user"]) == 700
-    assert len(messages[-1]["assistant"]) == 900
-    assert messages[-1]["assistant"].endswith(" done")
-    assert "private" not in str(messages)
+
+    assert 0 < len(messages) < len(turns)
+    assert [m["user"] for m in messages] == [t["message"] for t in turns[-len(messages) :]]
+    assert len(json.dumps(messages)) <= DIALOGUE_BUDGET
+
+    oversized = {"message": "first " + "x" * DIALOGUE_BUDGET + " end", "answer": "y" * DIALOGUE_BUDGET + " done"}
+    (message,) = planning_input("Follow up", None, [*turns, oversized])["dialogue"]
+    assert message["user"].startswith("first ") and message["user"].endswith(" end")
+    assert message["assistant"].endswith(" done")
+    assert len(json.dumps(message, ensure_ascii=False)) <= DIALOGUE_BUDGET
 
 
 async def test_table_follow_up_passes_the_last_condition_to_the_translator(agent, paper):

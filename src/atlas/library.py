@@ -152,7 +152,20 @@ class Library:
             )
             db.execute("INSERT INTO turns(session, data) VALUES (?, ?)", (session, json.dumps(turn, ensure_ascii=False)))
 
-    def turns(self, session: str, limit: int = 30) -> list[dict]:
+    def history(self, session: str) -> list[dict]:
+        """Load conversation text and references without materializing score arrays or trace data."""
+        with self.connect() as db:
+            rows = db.execute(
+                """
+                SELECT json_remove(data, '$.steps', '$.trace_id', '$.trace_url', '$.usage', '$.quotes',
+                                   '$.result.cells', '$.selection.rows')
+                FROM turns WHERE session=? ORDER BY id
+                """,
+                (session,),
+            )
+            return [json.loads(row[0]) for row in rows]
+
+    def turns(self, session: str, limit: int = -1) -> list[dict]:
         with self.connect() as db:
             rows = db.execute("SELECT data FROM turns WHERE session=? ORDER BY id DESC LIMIT ?", (session, limit)).fetchall()
 
