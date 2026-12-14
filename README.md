@@ -16,7 +16,7 @@
   <a href="#testing">Testing</a>
 </p>
 
-![Research Atlas showing 19 counterexamples across 127 comparisons in the XTREME supplement](docs/reader.png)
+![Research Atlas showing 19 counterexamples across 127 comparisons in the XTREME supplement](pictures/reader.png)
 
 **Does XLM-R match or beat mBERT in every language and metric in Tables 13–17 of XTREME?**
 
