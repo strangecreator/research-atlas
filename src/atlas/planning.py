@@ -44,6 +44,7 @@ A claim tests left minus right op margin. Preserve the order, polarity, scope an
 op can be ">", ">=", "<", "<=", "==". "At least as good", "matches or beats", "не уступает", "не хуже" mean >=.
 "Better", "strictly higher", "превосходит", "лучше" mean >. If asking where A loses, use < with any.
 margin is in score points, default 0. quantifier is all for every, any for at least one, or mean for an unweighted mean.
+Use the table identifiers exactly as printed, including Roman numerals (e.g. "II").
 Use exact row names. Specify left_group and right_group to distinguish named settings. Keep model sizes distinct.
 An empty tables list selects all aligned tables. Expand ranges. Retain absent requested table numbers, labels and metrics.
 Use language codes in columns. Empty columns selects all individual columns and excludes aggregates. A published average is columns:["Avg"].

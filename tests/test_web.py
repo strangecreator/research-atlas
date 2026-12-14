@@ -79,6 +79,29 @@ async def test_chat_to_source_table(tmp_path, agent):
 
 
 @pytest.mark.browser
+async def test_stacked_headers_and_spreads(tmp_path, agent, paper):
+    table = paper.tables[0]
+    table.number = "II"
+    table.columns[0].name = table.columns[1].name = "Short"
+    table.columns[0].metric, table.columns[1].metric = "Score", "EM"
+    table.rows[0].spreads = ["0.08", None]
+
+    with agent.library.connect() as db:
+        db.execute("UPDATE papers SET content=? WHERE id=?", (paper.model_dump_json(), paper.id))
+
+    async with web(application(Settings(tmp_path), agent)) as url, async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        page = await browser.new_page()
+        await page.goto(url + "/?session=first")
+        await page.locator('#tabs [data-id="tables"]').click()
+        await expect(page.locator(".sheet h3")).to_have_text("Table II")
+        await expect(page.locator('.cells [scope="colgroup"]')).to_have_text("Short")
+        await expect(page.locator(".cells thead tr:last-child th")).to_have_text(["Score", "EM"])
+        await expect(page.locator(".cells tbody tr:first-child td")).to_have_text(["90.6 ± 0.08", "78.5"])
+        await browser.close()
+
+
+@pytest.mark.browser
 async def test_search_opens_at_the_first_result_and_selection_closes_panel(tmp_path, agent, paper):
     class ManyResults:
         async def search(self, query, engine):

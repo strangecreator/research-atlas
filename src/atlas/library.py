@@ -7,7 +7,8 @@ from pathlib import Path
 from contextlib import closing, contextmanager
 
 from .schema import Paper
-from .pdf import parse_pdf
+from .ruled import NUMBER
+from .pdf import PDFError, parse_pdf
 
 
 class Library:
@@ -32,6 +33,33 @@ class Library:
                 );
                 CREATE INDEX IF NOT EXISTS turns_by_session ON turns(session, id);
             """)
+
+            if db.execute("PRAGMA user_version").fetchone()[0] < 1:
+                self.refresh_tables(db)
+                db.execute("PRAGMA user_version=1")
+
+    @staticmethod
+    def refresh_tables(db):
+        """Revisit previously empty indexes once. Keep the original PDF, paper ID and session links."""
+        papers = db.execute("SELECT id FROM papers WHERE json_extract(summary, '$.tables') = 0").fetchall()
+
+        for (paper_id,) in papers:
+            content = db.execute("SELECT content FROM papers WHERE id=?", (paper_id,)).fetchone()[0]
+            paper = Paper.model_validate_json(content)
+            if not any(NUMBER.fullmatch(line) for page in paper.pages for line in page.splitlines()):
+                continue
+
+            data = db.execute("SELECT pdf FROM papers WHERE id=?", (paper_id,)).fetchone()[0]
+            try:
+                updated = parse_pdf(data, source=paper.source, title=paper.title)
+            except PDFError:
+                continue
+
+            if updated.id == paper_id and updated.tables:
+                db.execute(
+                    "UPDATE papers SET summary=?, content=? WHERE id=?",
+                    (json.dumps(updated.summary()), updated.model_dump_json(), paper_id),
+                )
 
     @contextmanager
     def connect(self):

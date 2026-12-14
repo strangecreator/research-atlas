@@ -1,4 +1,6 @@
+import json
 from decimal import Decimal
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -6,8 +8,61 @@ import pytest
 from atlas.schema import Claim
 from atlas.verify import verify
 from atlas.library import Library
+from atlas.ruled import ruled_tables
 from atlas.sources import SAMPLES, pdf_url, fetch_pdf
 from atlas.pdf import Line, PDFError, parse_pdf, render_page, detect_tables
+
+
+def test_ruled_table_with_a_multiline_caption_and_uncertainty():
+    lines = [
+        Line("TABLE IX", 130, 12, 170, 20),
+        Line("Results with", 120, 23, 180, 31),
+        Line("fixed inputs.", 120, 33, 180, 41),
+    ]
+    edges = [dict(orientation="h", x0=50, x1=250, width=200, top=y) for y in (45, 80, 120)]
+    page = SimpleNamespace(page_number=2, width=300, height=400, edges=edges, chars=[])
+
+    def word(x, y, text):
+        half = len(text) * 2
+        page.chars.append(dict(text=text, x0=x - half, x1=x + half, top=y, bottom=y + 8, doctop=y, height=8, upright=True))
+
+    word(191, 48, "Short")
+    for y, row in [(63, ["Method", "Frames", "EM", "F1"]), (84, ["A", "8", "17.0", "–"]), (100, ["B", "16", "20 ± 1", "25.6"])]:
+        for x, text in zip((68, 120, 165, 217), row, strict=True):
+            word(x, y, text)
+
+    (table,) = ruled_tables(page, lines)
+    assert (table.number, table.caption) == ("IX", "Results with fixed inputs.")
+    assert [(col.name, col.metric) for col in table.columns] == [("Short", "EM"), ("Short", "F1")]
+    assert table.rows[0].values == [17, None]
+    assert table.rows[1].name == "B · 16 frames"
+    assert table.rows[1].spreads == ["1", None]
+    assert table.rows[1].values == [20, Decimal("25.6")]
+    assert table.rows[1].boxes[0][0] < 165 / page.width < table.rows[1].boxes[0][2]
+
+
+def test_upgrade_refreshes_empty_index_once_and_keeps_chat(tmp_path, paper, monkeypatch):
+    lib = Library(tmp_path)
+    old = paper.model_copy(update={"pages": ["TABLE I\nOriginal caption"], "tables": []})
+    with lib.connect() as db:
+        db.execute("PRAGMA user_version=0")
+        db.execute("INSERT INTO papers VALUES (?, ?, ?, ?)", (old.id, json.dumps(old.summary()), old.model_dump_json(), b"cached"))
+
+    lib.select("chat", paper.id)
+    lib.save_turn("chat", {"message": "Read this."})
+    calls = []
+
+    def parse(data, source, title):
+        calls.append((data, source, title))
+        return paper
+
+    monkeypatch.setattr("atlas.library.parse_pdf", parse)
+    upgraded = Library(tmp_path)
+    assert upgraded.summaries() == [paper.summary()]
+    assert upgraded.get(upgraded.selected("chat")) == paper
+    assert upgraded.turns("chat") == [{"message": "Read this."}]
+    assert Library(tmp_path).pdf(old.id) == b"cached"
+    assert calls == [(b"cached", old.source, old.title)]
 
 
 def test_split_metrics_and_missing_cells():
@@ -128,3 +183,38 @@ async def test_setting_comparison():
     assert {t.number for t in paper.tables} == {"1", "2", "3", "4"}
     assert len(result.cells) == 15
     assert [cell.name for cell in result.cells if not cell.passed] == ["en"]
+
+
+@pytest.mark.live
+async def test_focusgraph_tables_and_counterexample():
+    data, url = await fetch_pdf("arXiv:2603.04349v2")
+    paper = parse_pdf(data, source=url)
+
+    assert [(t.number, t.page, len(t.rows), len(t.columns)) for t in paper.tables] == [
+        ("I", 5, 12, 8),
+        ("II", 5, 11, 5),
+        ("III", 5, 12, 1),
+        ("IV", 6, 11, 6),
+        ("V", 6, 3, 4),
+        ("VI", 6, 7, 6),
+        ("VII", 7, 2, 6),
+    ]
+    first, hour, latency, _, _, selectors, demo = paper.tables
+    assert [(c.name, c.metric) for c in first.columns[:2]] == [("All tasks", "full val."), ("All tasks", "dev.")]
+    assert first.rows[0].values[:2] == [None, Decimal("26.42")]
+    assert first.rows[5].name.endswith("7 frames")
+    assert hour.rows[-1].spreads[0] == "0.08"
+    assert hour.rows[-1].values[0] == Decimal("35.19")
+    assert latency.rows[-2].values == [Decimal("1.33")]
+    assert latency.rows[-2].spreads == ["0.01"]
+    assert selectors.columns[2].metric == "F√2"
+    assert demo.caption.endswith("EXACT MATCH (%).")
+
+    for table in paper.tables:
+        for row in table.rows:
+            assert len(row.boxes) == len(table.columns)
+            assert all(table.box[0] - 0.001 <= box[0] < box[2] <= table.box[2] + 0.001 for box in row.boxes)
+
+    result = verify(paper, Claim(left="FocusGraph", right="Uniform", tables=["VII"], metric="EM"))
+    assert result.verdict == "refuted"
+    assert [(cell.name, cell.delta) for cell in result.cells if not cell.passed] == [("Long", Decimal("-1.5"))]

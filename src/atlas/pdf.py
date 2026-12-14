@@ -11,13 +11,14 @@ from unicodedata import normalize
 import pdfplumber
 import pypdfium2 as pdfium
 
+from .ruled import NUMBER, ruled_tables
 from .schema import key, Row, Paper, Table, Column, Section
 
 MAX_BYTES = 30 * 1024 * 1024
 MAX_PAGES = 100
 RENDER_LOCK = Lock()
 
-CAPTION = re.compile(r"^(?:Table|Таблица)\s*([SA]?\d+)\s*[:.]\s*(.+)", re.I)
+CAPTION = re.compile(r"^(?:Table|Таблица)\s*([SA]?\d+|[IVXLCDM]+)\s*[:.]\s*(.+)", re.I)
 HEADER = re.compile(
     r"^(?:model|lang(?:uage)?|method|system|architecture|approach|tasks?|encoder|model name|baseline|type|модель|метод)\.?\s+", re.I
 )
@@ -360,7 +361,7 @@ def read_page(page) -> tuple[str, list[Section], list[Table]]:
     width, height = float(page.width), float(page.height)
     p = page.page_number
     data = lines(page)
-    tables = detect_tables(data, p, width, height)
+    tables = detect_tables(data, p, width, height) + ruled_tables(page, data)
     sections = headings(data, p)
 
     # Read each column separately on two-column pages to avoid mixing unrelated sentences.
@@ -371,7 +372,7 @@ def read_page(page) -> tuple[str, list[Section], list[Table]]:
     two_columns = len(data) > 16 and len(crossing) < len(data) / 5 and all(len(part) > len(data) * 0.4 for part in halves)
 
     for part in halves:
-        for table in detect_tables(part, p, width, height, half=True):
+        for table in detect_tables(part, p, width, height, half=True) + ruled_tables(page, part, half=True):
             if any(full.box[1] - 0.008 <= table.box[1] <= full.box[3] and full.box[2] - full.box[0] > 0.48 for full in tables):
                 continue
 
@@ -383,8 +384,20 @@ def read_page(page) -> tuple[str, list[Section], list[Table]]:
     elif tables:
         sections = headings([line for line in split if not any(t.box[1] <= line.y / height <= t.box[3] for t in tables)], p)
 
-    text = "\n".join(line.text for line in (split if two_columns and not tables else data))
-    return re.sub(r"(?<=\w)-\n(?=[a-zа-я])", "", text), sections, sorted(tables, key=lambda t: t.box[1])
+    reading = split if two_columns and not tables else data
+    if two_columns and tables:
+        # Keep a full-width table intact above a pair of separately captioned columns.
+        starts = [line.y for line in split if NUMBER.fullmatch(line.text) and abs(line.x - middle) > 30]
+        if starts:
+            boundary = min(starts)
+            reading = [line for line in data if line.y < boundary] + [line for line in split if line.y >= boundary]
+
+    # Standalone Roman captions follow the printed order (full width, then each column).
+    if not all(re.fullmatch(r"[IVXLCDM]+", t.number) for t in tables):
+        tables.sort(key=lambda t: t.box[1])
+
+    text = "\n".join(line.text for line in reading)
+    return re.sub(r"(?<=\w)-\n(?=[a-zа-я])", "", text), sections, tables
 
 
 def parse_pdf(content: bytes, source: str = "", title: str = "") -> Paper:

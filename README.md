@@ -113,7 +113,11 @@ For questions about an open document, the workflow follows these steps.
 4. **Handle compound questions.** A second model call binds variables to row IDs. The [expression interpreter](src/atlas/predicate.py) accepts decimal arithmetic, comparisons, absolute value and Boolean operations. The [alignment code](src/atlas/scan.py) joins columns across papers by label and metric, then evaluates the expression locally.
 5. **Support text answers.** The [passage reader](src/atlas/reading.py) ranks excerpts by term relevance. It checks each quote against its passage and requires numerical literals to appear in the quotes. Readers can inspect the context to judge how well it supports the conclusion.
 
-The reader handles text PDFs up to 30 MiB and 100 pages. The table parser targets captioned rectangular results. Scanned pages, plots and irregular layouts need a visual check. When comparing publications, confirm that the task, evaluation settings and scales are comparable.
+The reader handles text PDFs up to 30 MiB and 100 pages.
+The table parser targets captioned rectangular results, including ruled tables with standalone numbers such as “TABLE II”.
+For cells with a published ± value, the reader displays both numbers and the verifier compares the central estimates.
+Scanned pages, plots and irregular layouts need a visual check.
+When comparing publications, confirm that the task, evaluation settings and scales are comparable.
 
 ## Langfuse and data handling
 

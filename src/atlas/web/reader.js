@@ -56,6 +56,27 @@ function tableOptions(paper) {
   })
 }
 
+function tableHead(columns, active) {
+  const groups = []
+  for (const column of columns) {
+    const last = groups.at(-1)
+    if (last?.name === column.name) last.size++
+    else groups.push({ name: column.name, size: 1 })
+  }
+
+  const stacked = groups.length < columns.length
+  const titles = groups.map(group => `<th scope="colgroup" colspan="${group.size}">${esc(group.name)}</th>`)
+  const labels = columns.map((col, i) => {
+    const metric = col.metric === 'score' ? '' : esc(col.metric)
+    const label = stacked ? metric : esc(col.name) + (metric ? `<small>${metric}</small>` : '')
+    return `<th scope="col" class="${i === active ? 'aligned' : ''}">${label}</th>`
+  })
+
+  const row = `<th class="row-title" scope="col" rowspan="${stacked ? 2 : 1}">Row</th>`
+  const top = stacked ? `<tr>${row}${titles.join('')}</tr>` : ''
+  return `<thead>${top}<tr>${stacked ? '' : row}${labels.join('')}</tr></thead>`
+}
+
 function tableView({ paper, tableIndex, cell }) {
   const table = paper.tables[tableIndex]
 
@@ -68,20 +89,23 @@ function tableView({ paper, tableIndex, cell }) {
   const labels = tableOptions(paper)
   const options = labels.map((text, index) => `<option value="${index}" ${index === tableIndex ? 'selected' : ''}>${esc(text)}</option>`)
   const source = `<button class="bordered" data-action="origin">${icon('paper', 14)}Page ${table.page}${icon('arrow', 14)}</button>`
-  const groups = table.rows.some(row => row.group)
+  const settings = table.rows.some(row => row.name.includes(' · '))
+  const spreadNote = table.rows.some(row => row.spreads?.length) ? ' · Comparisons use central estimates' : ''
   const markup = table.rows.map((row, i) => {
     const side = i === cell?.left_index ? 'left' : i === cell?.right_index ? 'right' : ''
     const values = row.values.map((v, j) => {
       const match = j === cell?.column_index
       const color = side && match ? 'mark ' + side : match ? 'aligned' : ''
-      return `<td class="num ${color}">${esc(v ?? '—')}</td>`
+      const spread = row.spreads?.[j]
+      return `<td class="num ${color}">${esc(v ?? '—')}${spread ? ' ± ' + esc(spread) : ''}</td>`
     })
 
-    return `<tr class="${side}"><th title="${esc(row.name)}">${esc(row.name)}${groups ? `<small>${esc(row.group)}</small>` : ''}</th>${values.join('')}</tr>`
+    const [label, ...details] = row.name.split(' · ')
+    if (row.group) details.push(row.group)
+    const note = details.length ? `<small>${esc(details.join(' · '))}</small>` : ''
+    return `<tr class="${side}"><th scope="row" title="${esc(row.name)}">${esc(label)}${note}</th>${values.join('')}</tr>`
   })
 
-  const columns = table.columns.map((c, i) => `<th class="${i === cell?.column_index ? 'aligned' : ''}">
-    ${esc(c.name)}${c.metric === 'score' ? '' : `<small>${esc(c.metric)}</small>`}</th>`)
   const comparison = cell ? `<div class="difference">
     <span>${esc(cell.name)} · ${esc(cell.metric)}</span>
     <b>${esc(cell.left)}</b> − <b>${esc(cell.right)}</b> = <strong>${+cell.delta > 0 ? '+' : ''}${esc(cell.delta)}</strong>
@@ -96,9 +120,11 @@ function tableView({ paper, tableIndex, cell }) {
     <p class="caption">${esc(table.caption)}</p>
     ${comparison}
     <div class="matrix sheet-body">
-      <table class="cells"><thead><tr><th>Row</th>${columns.join('')}</tr></thead><tbody>${markup.join('')}</tbody></table>
+      <table class="cells${settings ? ' settings' : ''}">
+        ${tableHead(table.columns, cell?.column_index)}<tbody>${markup.join('')}</tbody>
+      </table>
     </div>
-    <footer><span>${table.rows.length} rows · ${table.columns.length} columns</span>
+    <footer><span>${table.rows.length} rows · ${table.columns.length} ${table.columns.length === 1 ? 'column' : 'columns'}${spreadNote}</span>
       <button class="bordered" data-action="compare">${icon('evidence', 15)}Compare rows</button>
     </footer>
   </div>`
@@ -179,7 +205,7 @@ export function reader(state) {
   const focused = $('.cells .mark')
   if (focused) {
     const matrix = $('.sheet-body')
-    const offset = $('.cells th').offsetWidth
+    const offset = $('.cells .row-title').offsetWidth
     matrix.scrollLeft = focused.offsetLeft - offset - (matrix.clientWidth - offset - focused.offsetWidth) / 2
   }
 
