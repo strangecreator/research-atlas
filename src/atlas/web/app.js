@@ -428,8 +428,6 @@ $('#question').addEventListener('keydown', event => {
 async function init() {
   const [status, papers] = await Promise.all([api('status'), api('papers')])
   state.papers = papers
-  const name = status.model === 'deepseek-v4-pro' ? 'DeepSeek V4 Pro' : status.model
-  $('#environment').innerHTML = `<span class="dot"></span>${esc(status.configured ? name : 'Local reader')}`
   $('#model').textContent = status.configured ? 'Enter to send · Shift + Enter for a new line' : 'Set a provider key for chat. The reader and local comparisons are ready.'
   await refresh(true)
   poll()
