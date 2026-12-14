@@ -1,6 +1,9 @@
 # Research Atlas
 
-[Описание проекта на русском](docs/idea.ru.md) · [Evaluation and saved answers](eval/README.md) · [DeepSeek Harness plugin](harness/)
+Research Atlas checks scientific claims against published papers.
+It searches for studies, links quotations to their source pages and verifies numerical comparisons against the original table cells.
+
+[Evaluation and saved answers](eval/README.md) · [DeepSeek Harness plugin](harness/)
 
 **Does XLM-R match or beat mBERT in every language and metric in Tables 13–17 of the XTREME supplement?**
 
