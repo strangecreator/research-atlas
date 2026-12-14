@@ -5,6 +5,7 @@ import uuid
 import asyncio
 from typing import TypedDict
 
+import httpx
 from langgraph.graph import START, END, StateGraph
 from pydantic import ValidationError
 
@@ -13,11 +14,11 @@ from .scan import select
 from .schema import Paper
 from .verify import verify
 from .library import Library
-from .tracing import TurnTrace
 from .settings import Settings
+from .tracing import TurnTrace, available
 from .search import BrowserSearch
 from .model import Model, ModelError
-from .sources import SAMPLES, pdf_url, fetch_pdf
+from .sources import SAMPLES, FetchError, pdf_url, fetch_pdf
 from .reading import READ, Reading, passages, citations
 from .planning import (
     PLAN,
@@ -82,6 +83,7 @@ class Agent:
         self.model = model or Model(config)
         self.search = search or BrowserSearch()
         self.client = config.tracing()
+        self.trace_host = config.trace_host
         self.running: dict[str, TurnTrace] = {}
 
         graph = StateGraph(State)
@@ -113,7 +115,11 @@ class Agent:
         if existing:
             return self.library.get(existing["id"])
 
-        data, link = await fetch_pdf(url)
+        try:
+            data, link = await fetch_pdf(url)
+        except httpx.HTTPError as error:
+            raise FetchError("Could not fetch the paper from the publisher. Try a different link or upload the PDF.") from error
+
         return await asyncio.to_thread(self.library.add, data, link)
 
     async def source(self, state: State):
@@ -276,8 +282,11 @@ class Agent:
         if session in self.running:
             raise RuntimeError("Wait for the current response to finish.")
 
-        trace = self.running[session] = TurnTrace(self.client)
+        trace = self.running[session] = TurnTrace(None)
         try:
+            if await available(self.client, self.trace_host):
+                trace.client = self.client
+
             state = State(message=message, session=session, ru=report.russian(message), trace=trace, history=self.library.turns(session, 8))
 
             with trace.run(session, message) as output:
@@ -285,7 +294,7 @@ class Agent:
                 paper, response, action = result["paper"], result["response"], result["plan"].action
                 output.update(answer=response["answer"], action=action)
 
-            link = await asyncio.to_thread(self.client.get_trace_url, trace_id=trace.id) if trace.id else None
+            link = await trace.link()
             turn = {
                 "id": uuid.uuid4().hex,
                 "paper_id": paper.id if paper else None,

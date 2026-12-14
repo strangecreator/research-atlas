@@ -26,6 +26,10 @@ HOSTS = {
 ARXIV_ID = re.compile(r"(?:arXiv:)?(\d{4}\.\d{4,5}(?:v\d+)?)", re.I)
 
 
+class FetchError(PDFError):
+    """The publisher could not serve a requested PDF."""
+
+
 def pdf_url(address: str) -> str:
     address = address.strip()
 

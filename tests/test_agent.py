@@ -183,3 +183,52 @@ def test_loopback_api_and_panel_polling(agent, tmp_path, paper):
         assert client.post("/api/sessions/first", json={"paper_id": None}, headers={"Origin": "https://example.org"}).status_code == 403
         assert client.post(f"/api/papers/{paper.id}/verify", json=CLAIM).json()["verdict"] == "supported"
         assert client.post("/api/sessions/first", json={"paper_id": None}).json()["selected"] is None
+
+
+async def test_offline_tracing_preserves_chat_and_recovers(agent, monkeypatch):
+    from unittest.mock import Mock, MagicMock
+
+    import httpx
+
+    from atlas import tracing
+
+    client = agent.client = Mock()
+    client.get_current_trace_id.return_value = "1" * 32
+    client.start_as_current_observation.return_value = MagicMock()
+    client.get_trace_url.side_effect = httpx.ConnectError("offline")
+    agent.model.replies.extend([{"action": "outline"}] * 2)
+
+    async def offline(self, url):
+        raise httpx.ConnectError("offline")
+
+    async def restored(self, url):
+        return httpx.Response(200)
+
+    monkeypatch.setattr(tracing.httpx.AsyncClient, "get", offline)
+    first = await agent.ask("first", "Open the outline")
+    assert first["trace_url"] is None
+    assert not first["trace_id"]
+    client.start_as_current_observation.assert_not_called()
+
+    monkeypatch.setattr(tracing.httpx.AsyncClient, "get", restored)
+    second = await agent.ask("first", "Show the outline again")
+    assert second["trace_id"] == "1" * 32
+    assert second["trace_url"] is None
+    assert second["answer"] == first["answer"]
+    assert agent.library.turns("first") == [first, second]
+    client.get_trace_url.assert_called_once()
+
+
+def test_only_failed_downloads_give_publisher_error(agent, tmp_path, monkeypatch):
+    import httpx
+
+    async def offline(url):
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr("atlas.agent.fetch_pdf", offline)
+    app = application(Settings(tmp_path), agent)
+
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        response = client.post("/api/papers", json={"source": "2003.11111"})
+        assert response.status_code == 502
+        assert "publisher" in response.json()["detail"]

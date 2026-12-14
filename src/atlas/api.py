@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Annotated
 from contextlib import asynccontextmanager
 
-import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
@@ -19,6 +18,8 @@ from .verify import verify
 from .search import Engine
 from .model import ModelError
 from .settings import Settings
+from .sources import FetchError
+from .tracing import available
 from .pdf import MAX_BYTES, PDFError, render_page
 
 WEB = Path(__file__).parent / "web"
@@ -90,10 +91,9 @@ def application(config: Settings | None = None, agent: Agent | None = None) -> F
     async def readable_error(request, error):
         return JSONResponse({"detail": str(error)}, status_code=422 if isinstance(error, PDFError) else 502)
 
-    @app.exception_handler(httpx.HTTPError)
+    @app.exception_handler(FetchError)
     async def publisher_error(request, error):
-        message = "Could not fetch the paper from the publisher. Try a different link or upload the PDF."
-        return JSONResponse({"detail": message}, status_code=502)
+        return JSONResponse({"detail": str(error)}, status_code=502)
 
     def paper_or_error(paper_id: str):
         paper = library.get(paper_id)
@@ -109,7 +109,7 @@ def application(config: Settings | None = None, agent: Agent | None = None) -> F
 
     @app.get("/api/status")
     async def status():
-        return {"model": agent.model.name, "configured": bool(config.api_key), "tracing": bool(agent.client)}
+        return {"model": agent.model.name, "configured": bool(config.api_key), "tracing": await available(agent.client, agent.trace_host)}
 
     @app.get("/api/papers")
     def papers():

@@ -1,9 +1,32 @@
 """One trace per conversation turn. Save short tool outputs and validated model decisions."""
 
 import time
+import asyncio
+import logging
+from urllib.parse import urlsplit
 from contextlib import contextmanager, nullcontext
 
+import httpx
 from langfuse import Langfuse, propagate_attributes
+
+
+logger = logging.getLogger(__name__)
+
+
+async def available(client: Langfuse | None, host: str) -> bool:
+    if client is None:
+        return False
+
+    if urlsplit(host).hostname not in {"localhost", "127.0.0.1", "::1"}:
+        return True
+
+    # Skip the SDK's background retries if the optional local stack is stopped.
+    try:
+        async with httpx.AsyncClient(timeout=1, trust_env=False) as http:
+            response = await http.get(host + "/api/public/health")
+            return response.is_success
+    except httpx.HTTPError:
+        return False
 
 
 class TurnTrace:
@@ -12,6 +35,18 @@ class TurnTrace:
         self.steps = []
         self.usage = {"input": 0, "output": 0}
         self.id = ""
+
+    async def link(self) -> str | None:
+        if not self.client or not self.id:
+            return None
+
+        # The SDK may need another network call to resolve the project ID.
+        try:
+            async with asyncio.timeout(2):
+                return await asyncio.to_thread(self.client.get_trace_url, trace_id=self.id)
+        except Exception as error:
+            logger.warning("Langfuse trace link unavailable (%s)", type(error).__name__)
+            return None
 
     @contextmanager
     def run(self, session: str, message: str):
