@@ -1,173 +1,216 @@
-# Research Atlas
+<h1 align="center">
+  <img src="src/atlas/web/mark.svg" width="64" alt=""><br>
+  Research Atlas
+</h1>
 
-Research Atlas checks scientific claims against published papers.
-It searches for studies, links quotations to their source pages and verifies numerical comparisons against the original table cells.
+<p align="center">
+  Search scientific papers, check numerical claims, and inspect the evidence in the original PDFs.
+</p>
 
-[Evaluation and saved answers](eval/README.md) · [DeepSeek Harness plugin](harness/)
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#integrations">Integrations</a> ·
+  <a href="#evaluation">Evaluation</a> ·
+  <a href="#testing">Testing</a>
+</p>
 
-**Does XLM-R match or beat mBERT in every language and metric in Tables 13–17 of the XTREME supplement?**
+![Research Atlas showing 19 counterexamples across 127 comparisons in the XTREME supplement](docs/reader.png)
 
-Research Atlas checks all 127 pairs. It finds 19 counterexamples. In [Table 14, page 7](https://proceedings.mlr.press/v119/hu20b/hu20b-supp.pdf#page=7), Korean exact match is 10.9 for XLM-R and 50.0 for mBERT. Click the row to inspect the two cells, open the original page or export the entire comparison to CSV.
+**Does XLM-R match or beat mBERT in every language and metric in Tables 13–17 of XTREME?**
 
-![Research Atlas showing the question, counterexamples and paired scores](docs/reader.png)
+Atlas checks 127 pairs and finds **19 counterexamples**.
+In [Table 14 on page 7](https://proceedings.mlr.press/v119/hu20b/hu20b-supp.pdf#page=7), Korean exact match is 10.9 for XLM-R and 50.0 for mBERT.
+Select a comparison in the reader to highlight both cells in the PDF.
 
-## Start locally
+## Quickstart
 
-Use [uv](https://docs.astral.sh/uv/) with Python 3.12. Run the commands from the repository root. The web client ships with the package.
+Install [uv](https://docs.astral.sh/uv/) to manage Python 3.12 and the project dependencies. The web interface ships with Atlas.
 
 ```sh
 git clone https://github.com/strangecreator/research-atlas.git
 cd research-atlas
 uv sync --locked
 uv run playwright install chromium
-```
-
-For chat, create a private `.env` using [.env.example](.env.example). Set `DEEPSEEK_API_KEY` for `deepseek-v4-pro`. Alternatively, set `ATLAS_MODEL=z-ai/glm-5.3` and supply `OPENROUTER_API_KEY`. If a separate dotenv file holds the keys, point `ATLAS_ENV_FILE` at that file. Restart the server after changing configuration.
-
-```sh
-# Optional. Start local Langfuse before launching the server. Requires Docker Compose.
-uv run python scripts/langfuse.py up
-
 uv run atlas serve
 ```
 
-Open [Research Atlas](http://127.0.0.1:8765). Start a new chat and ask “Does activation steering reliably change language model behavior?”
-Atlas searches for papers, reads up to three PDFs and links each finding to a quotation on the original page.
-Click a title in the answer to read the cited page. Expand the search results to see other candidates.
+Open [Research Atlas](http://127.0.0.1:8765) and select **Library → XTREME → Tables → Compare rows**.
+The reader and table comparisons work without an API key. Only browser search requires Chromium.
 
-For a numerical example, choose **Check a claim · XTREME** and then ask “What if we only consider F1 in Table 13?” All 11 languages pass.
-Russian questions work in the same conversation.
+### Chat configuration
 
-The paper reader, **Tables → Compare rows**, PDF viewer and structured CLI comparisons work without a model key. Chromium is used for search. The CLI and reader can also open local PDFs or supported publisher links directly.
+Copy [`.env.example`](.env.example) to `.env` and configure one provider.
 
-## Conversation memory
+- **DeepSeek** uses `deepseek-v4-pro` by default. Set `DEEPSEEK_API_KEY`.
+- **OpenRouter** requires `OPENROUTER_API_KEY` and a model ID such as `ATLAS_MODEL=z-ai/glm-5.3`.
 
-Atlas saves the full chat in SQLite and restores it on reload. The model receives both sides of the conversation in order.
-The dialogue budget is about 64,000 characters, including space for metadata. Longer chats keep the most recent complete exchanges in the prompt.
-Search and comparison results are condensed. Scores are checked against the selected paper on each turn.
-**New chat** starts a separate conversation with the same PDF library.
-The terminal keeps context between calls using the same `--session` value. Harness uses a separate session for each conversation.
+If your keys are already in a separate dotenv file, point `ATLAS_ENV_FILE` to it.
+Restart the server with `uv run atlas serve`, then select **New chat → Check a claim · XTREME** to reproduce the example.
 
-Try asking “Which tools do you have?” and then “Which of those work across two papers?”
-For a comparison, ask “In Table 13, where does XLM-R beat mBERT by at least 5 F1 points?” and follow up with “What if the margin is 10?”
-Atlas reuses the rows and metric for the same paper selection, then checks the new condition against the table.
+## Usage
 
-## Work with papers
+Ask questions in English or Russian. Start with a research question or open a paper from the library.
 
-| Goal | How to try it |
-|---|---|
-| Investigate a claim | Ask “Does retrieval-augmented generation reduce hallucinations?” Atlas searches and compares studies. |
-| Find literature | Ask “Find the BERT paper by Devlin et al. on arXiv.” Select a result or type “Open result 1.” |
-| Check a quotation | Ask “What fraction of tokens did the BERT authors select for masking? Quote the paper.” Open the cited passage on [page 4](https://arxiv.org/pdf/1810.04805#page=4). |
-| Find counterexamples | Select XTREME. Ask “In Tables 13–17, where is XLM-R strictly between mBERT and XLM?” Inspect the formula and click a score. |
-| Compare papers | Select XLM-R, then **Add paper** and choose XTREME. Use the XNLI question below. |
-| Inspect a trace | Open **Langfuse** beside a response. Select the model decision or the tool that produced the answer. |
+| Task | Example |
+| --- | --- |
+| Literature review | “Does activation steering reliably change language model behavior?” |
+| Paper search | “Find the BERT paper by Devlin et al.” Then ask “Open result 1.” |
+| Quotation | “What fraction of tokens did BERT’s authors select for masking? Quote the paper.” |
+| Table analysis | “In XTREME Table 13, where does XLM-R beat mBERT by at least 5 F1 points?” |
+| Follow-up | “What if the margin is 10 points?” |
 
-**Saved on this device** lists PDFs you or Atlas opened, including uploads and downloaded samples.
-**Try a sample** offers the remaining example downloads. Each sample moves into the saved list when opened.
-The publisher label distinguishes different editions of the same paper.
+**Evidence** shows the passages or calculations behind an answer. Select a citation to open the source page, or export the comparisons as CSV.
+Use **Add paper** to compare results across two papers.
 
-The browser searches arXiv, Bing or DuckDuckGo in a fresh Playwright context. If a site presents a challenge, use **Open search in browser**, complete it there and paste the chosen paper link into Atlas. The [source resolver](src/atlas/sources.py) accepts arXiv IDs and selected academic HTTPS hosts. Upload a PDF for other publishers.
+**Library** accepts PDF uploads, arXiv IDs, and [supported publisher links](src/atlas/sources.py).
+Browser search uses arXiv, Bing, or DuckDuckGo. If a site asks for verification, select **Open search in browser** and paste the paper link back into Atlas.
 
-### DeepSeek Harness
+<details>
+<summary><strong>Command-line examples</strong></summary>
 
-Keep `atlas serve` running. In a second terminal at the repository root, run the launcher.
+Index the XTREME supplement and check whether XLM-R matches or beats mBERT across Tables 13–17.
+
+```sh
+uv run atlas add xtreme
+uv run atlas list
+uv run atlas verify 0fd30b1eaa95089ef33d \
+  '{"left":"XLM-R","right":"mBERT","op":">=","tables":["13","14","15","16","17"]}'
+```
+
+Paper IDs come from the PDF’s SHA-256 hash. If the file changes, use the ID printed by `atlas add`.
+
+With chat configured, compare two papers in a named session. Reuse `--session comparison` for follow-up questions.
+
+```sh
+uv run atlas ask --session comparison --paper xlmr --reference xtreme \
+  "For which XNLI languages are XLM-R (Cross-lingual Transfer, Table 1 in A) and XLMR (Table 8 in B) within 1.5 points of each other?"
+```
+
+Seven of the 15 languages meet the condition.
+
+</details>
+
+## Architecture
+
+The [LangGraph workflow](src/atlas/agent.py) routes each question using the chat history and selected papers.
+For numerical claims, the model chooses the rows, metrics, and comparison. Python computes the result locally from the PDF cells.
+
+- **[Literature review](src/atlas/research.py)** ranks search results and reads up to three papers.
+  Atlas cites each finding and leaves the question open if all findings are indirect.
+- **[Passage retrieval](src/atlas/reading.py)** ranks excerpts, verifies each quotation against the PDF text, and checks that numbers in the answer appear in the quotations.
+- **[Table verification](src/atlas/verify.py)** compares pairs of cells and returns **Supported**, **Refuted**, or **Insufficient evidence**.
+  For compound conditions, Atlas [aligns columns](src/atlas/scan.py) by label and metric, then [evaluates the formula](src/atlas/predicate.py).
+
+The [PDF reader](src/atlas/pdf.py) supports text PDFs up to 30 MiB and 100 pages.
+It extracts captioned numerical tables and retains cell coordinates for highlighting.
+For values reported with ±, Atlas displays both numbers and compares the central estimates.
+Check scans, plots, and irregular tables against the original page.
+
+### Storage and privacy
+
+Atlas binds to `127.0.0.1` and stores PDFs, indexes, and chats in SQLite under `ATLAS_HOME` (default `.atlas`).
+**New chat** starts a separate conversation and keeps the shared paper library.
+
+Search sites receive the query. The model provider receives the question, paper and table labels, and conversation context.
+For reviews and text answers, Atlas also sends candidate titles, snippets, or selected passages.
+The dialogue budget is about 64,000 characters. For longer chats, Atlas keeps the latest exchanges in the prompt and the full history on disk.
+
+## Integrations
+
+<details>
+<summary><strong>Langfuse · Trace, export, and replay a session</strong></summary>
+
+Start the [local stack](compose.yaml) with Docker Compose before launching Atlas.
+
+```sh
+uv run python scripts/langfuse.py up
+```
+
+Open the [Langfuse project](http://127.0.0.1:3106/project/research-atlas) using `LANGFUSE_EMAIL` and `LANGFUSE_PASSWORD` from `.atlas/langfuse.env`.
+Keep this file with the Docker volumes. Replace `up` with `status` to check the stack or `down` to stop it.
+Set `ATLAS_TRACING=off` to disable tracing.
+
+Each traced turn records the question, answer, model decisions, tool summaries, timings, and token counts.
+Select **Langfuse** beside a response to inspect its trace. Review the contents before sharing an export.
+
+After running the two-paper CLI example with tracing enabled, export the session and replay its evidence.
+
+```sh
+uv run atlas export --session comparison --output .atlas/review
+uv run atlas replay .atlas/review/Langfuse.json --fetch --output .atlas/recovered.json
+```
+
+Open `.atlas/review/Langfuse.html` to inspect the trace offline.
+Replay verifies the PDF IDs and reruns the recorded comparisons and quotation checks without a model key.
+`--fetch` downloads missing PDFs. Use a new output filename for each replay.
+Search rankings and conversational replies remain part of the recording.
+
+</details>
+
+<details>
+<summary><strong>DeepSeek Harness · Chat with a synchronized reader</strong></summary>
+
+With `atlas serve` running, launch the [plugin](harness/) from a second terminal in the repository root.
 
 ```sh
 uv run python scripts/harness.py
 ```
 
-The launcher uses `dsh` on the path or the macOS app bundle. Set `DSH_BIN` to the executable for another installation. The tested plugin targets [DeepSeek Harness v0.2.2-rc.1](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.1). It starts an isolated profile in `.atlas/harness` on port 3086.
+The launcher uses `dsh` from your path or the macOS app bundle. Set `DSH_BIN` for a custom installation.
+It creates a separate profile in `.atlas/harness` on port 3086.
+The plugin was tested with [DeepSeek Harness v0.2.2-rc.1](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.1).
 
-Select **Research Atlas** in the model menu. Send the question at the top of this page and click **Atlas** in the conversation header. The panel follows the active session and provides **Evidence**, **Outline**, **Tables** and **Source**. The chat adapter sends the current user text to the local service. Use the panel to upload PDFs.
+Select **Research Atlas** in the model menu, then open **Atlas** in the conversation header.
+The panel follows the active chat and supports PDF uploads.
 
-### Terminal and MCP
+</details>
 
-```sh
-uv run atlas add xtreme
-uv run atlas list
-uv run atlas verify 0fd30b1eaa95089ef33d '{"left":"XLM-R","right":"mBERT","op":">=","tables":["13","14","15","16","17"]}'
+<details>
+<summary><strong>Model Context Protocol (MCP) · Connect another client</strong></summary>
 
-uv run atlas ask --session comparison --paper xlmr --reference xtreme \
-  "For which XNLI languages are XLM-R (Cross-lingual Transfer, Table 1 in A) and XLMR (Table 8 in B) within 1.5 points of each other?"
-```
+Keep `uv run atlas serve` running. Configure your MCP client to launch `uv run atlas mcp` over stdio from the repository root.
 
-The ID is the first 20 hexadecimal digits of the PDF's SHA-256 hash. If a publisher updates a PDF, use the ID printed by `atlas add`. The XNLI example aligns 15 columns by name and metric. Seven meet the condition.
+The [MCP server](src/atlas/mcp.py) exposes `search_papers`, `open_paper`, `list_papers`, `inspect_paper`, and `verify_claim`.
 
-For an MCP client, start `uv run atlas mcp` over stdio with the web server running. The [bridge](src/atlas/mcp.py) provides `search_papers`, `open_paper`, `list_papers`, `inspect_paper` and `verify_claim`.
+</details>
 
-## How a question becomes an answer
+## Evaluation
 
-For a standalone scientific question, the [literature review](src/atlas/research.py) uses up to two queries.
-The model ranks titles and available abstracts. Atlas tries up to five candidates to read up to three distinct PDFs.
-It retrieves relevant passages, including the opening and conclusion when available.
-The model selects evidence by study and excerpt ID. A separate model call sees only the selected evidence when composing the answer.
-Atlas inserts the source text itself and checks numerical literals.
-When the model classifies every finding as indirect evidence, Atlas leaves the question open.
-This is a small sample of accessible papers. Inspect each passage to judge support for the interpretation.
-If the evidence falls short, the chat shows the search results and explains what happened.
+The benchmark covers tables from BERT, XLM-R, and XTREME. An answer earns one point when its verdict and the complete set of matching measurements agree with the reference.
 
-For questions about an open document, the workflow follows these steps.
+| Method | [Original set](eval/README.md) | [Transfer set](eval/transfer/README.md) |
+| --- | ---: | ---: |
+| **Research Atlas** with DeepSeek V4 Pro | 14/16 | 9/10 |
+| DeepSeek V4 Pro, single prompt | 5/16 | 3/10 |
+| Claude Opus 5.5, single prompt | 15/16 | 10/10 |
 
-1. **Read the article.** The [PDF reader](src/atlas/pdf.py) extracts text, section headings and labeled numeric tables. It keeps coordinates so each score can be highlighted on the original page. SQLite stores the local library and conversation history.
-2. **Choose an action.** A [LangGraph workflow](src/atlas/agent.py) handles search, outline, passage retrieval, comparisons and clarifying questions. The planner uses the question, relevant dialogue history and a table inventory. The inventory includes labels and captions. The numerical arrays stay local.
-3. **Run the check.** For a [two-row claim](src/atlas/verify.py), Atlas tests `(left − right) op margin`. A counterexample settles a universal claim. A witness settles an existential one. Unresolved evidence gaps yield an insufficient verdict. A mean requires a single table and metric.
-4. **Handle compound questions.** A second model call binds variables to row IDs. The [expression interpreter](src/atlas/predicate.py) accepts decimal arithmetic, comparisons, absolute value and Boolean operations. The [alignment code](src/atlas/scan.py) joins columns across papers by label and metric, then evaluates the expression locally.
-5. **Support text answers.** The [passage reader](src/atlas/reading.py) ranks excerpts by term relevance. It checks each quote against its passage and requires numerical literals to appear in the quotes. Readers can inspect the context to judge how well it supports the conclusion.
+The table shows the **first run on each set**. The original set covers 10 tables. The transfer set covers 6 other tables from the same papers.
+The single-prompt models received the relevant tables and values. Atlas selected rows and columns and ran the calculations locally.
 
-The reader handles text PDFs up to 30 MiB and 100 pages.
-The table parser targets captioned rectangular results, including ruled tables with standalone numbers such as “TABLE II”.
-For cells with a published ± value, the reader displays both numbers and the verifier compares the central estimates.
-Scanned pages, plots and irregular layouts need a visual check.
-When comparing publications, confirm that the task, evaluation settings and scales are comparable.
+In [one transfer case](eval/transfer/README.md#what-inspecting-the-formulas-revealed), Atlas reached the correct verdict after checking only one of two required bounds.
+Reviewing the saved formula exposed the error. After fixes, Atlas scored 16/16 and 10/10 in regression runs on the same questions.
 
-## Langfuse and data handling
+### Reproduction
 
-The [Compose stack](compose.yaml) creates a local [Langfuse project](http://127.0.0.1:3106/project/research-atlas). Generated sign-in details are in `.atlas/langfuse.env` under `LANGFUSE_EMAIL` and `LANGFUSE_PASSWORD`. Keep this file with the persistent Docker volumes. Use `uv run python scripts/langfuse.py status` for container health and `uv run python scripts/langfuse.py down` to stop the stack. Set `ATLAS_TRACING=off` for sessions without tracing.
+| Dataset | Score saved answers offline |
+| --- | --- |
+| Original | `uv run python eval/check.py` |
+| Transfer | `uv run python eval/check.py --transfer` |
 
-With local credentials configured, Atlas checks the Langfuse health endpoint before each turn.
-If the service is offline, chat keeps working with local history. Tracing resumes for new turns when the service returns.
+Append `--replay` to either command to download the source PDFs, verify their SHA-256 hashes, and rerun the saved calculations without model keys.
+See the [evaluation guide](eval/README.md#reproduce-the-scores) for fresh model runs and API requirements.
 
-One trace covers one user turn. To export the CLI example above, wait for the observations to appear in Langfuse and run the following command.
+## Testing
 
-```sh
-uv run atlas export --session comparison --output .atlas/review
-```
+Run these commands from the repository root after `uv sync --locked`.
 
-Open `.atlas/review/Langfuse.html` offline to inspect each step. The viewer includes the data from `Langfuse.json`. Repeat `--trace` with selected trace IDs or `--session` with session names to combine multiple conversations.
-
-### Replay evidence without a model key
-
-```sh
-uv run atlas replay .atlas/review/Langfuse.json --fetch --output .atlas/recovered.json
-```
-
-Replay reads the original PDFs from the local library. The optional `--fetch` flag allows downloads of missing papers from supported publishers. The command checks each PDF's content ID, extracts the data again, executes the saved tool inputs and checks the result and final answer against the trace. The optional output file includes every recovered comparison and quotation. Use a new filename on each run.
-
-This tests reproducibility given the recorded interpretation. Review the formula and research context to judge that interpretation.
-Conversation replies, search rankings and requests for clarification remain recorded observations.
-
-### What leaves the computer
-
-- The local service binds to loopback. `ATLAS_HOME` defaults to `.atlas` and holds the library, sessions and local configuration.
-- Chat sends the question, conversation history within the dialogue budget, document labels and, for text answers, retrieved excerpts to the configured model provider.
-  A literature review also sends candidate titles and snippets to the model. Search sends queries to the chosen site.
-- Langfuse records questions, answers, model decisions, tool summaries, timings and token counts. Review those contents before sharing an export.
-
-## Evaluate and test
-
-On [16 questions from three papers](eval/README.md), the original agent answered **14/16** exactly. Direct DeepSeek V4 Pro answered **5/16** and direct Claude Opus 5.5 answered **15/16**. Checking metric labels and relative changes brought Atlas to 16/16 in three runs on the same questions. Claude reached 16/16 in both repeats. The evaluation is separate from the application.
-
-On [ten fresh questions about six other tables](eval/transfer/README.md), Atlas scored **9/10**, direct DeepSeek **3/10** and direct Claude **10/10**. The first-pass scores favor Claude. One correct Atlas verdict came from checking only one of two required bounds. The saved formulas made this visible. We added regression tests for the scope of each comparison.
-
-```sh
-uv run python eval/check.py              # Score stored predictions offline
-uv run python eval/check.py --replay     # Download the papers and rerun saved formulas
-uv run python eval/check.py --transfer   # Score the ten additional questions
-uv run pytest -m "not live"              # Local tests, including Playwright
-uv run pytest                            # Also request public pages and publisher PDFs
-node --test harness/test.js              # Adapter checks with Node.js 22+
-uv run ruff check src tests scripts eval/*.py
-```
-
-For a minimal environment, `uv run pytest -m "not live and not browser"` skips Chromium and live sites. The [evaluation guide](eval/README.md) covers fresh model runs and the scoring rules.
+| Check | Command |
+| --- | --- |
+| Core tests, offline | `uv run pytest -m "not live and not browser"` |
+| Local suite including Chromium | `uv run pytest -m "not live"` |
+| Full suite with live search and PDF downloads | `uv run pytest` |
+| Harness adapter (Node.js 22+) | `node --test harness/test.js` |
+| Lint | `uv run ruff check` |
+| Formatting | `uv run ruff format --check` |
