@@ -28,7 +28,12 @@ uv run python scripts/langfuse.py up
 uv run atlas serve
 ```
 
-Open [Research Atlas](http://127.0.0.1:8765). Choose **Check a claim · XTREME** and then ask “What if we only consider F1 in Table 13?” All 11 languages pass. Russian questions work in the same conversation.
+Open [Research Atlas](http://127.0.0.1:8765). Start a new chat and ask “Does activation steering reliably change language model behavior?”
+Atlas searches for papers, reads up to three PDFs and links each finding to a quotation on the original page.
+Click a title in the answer to read the cited page. Expand the search results to see other candidates.
+
+For a numerical example, choose **Check a claim · XTREME** and then ask “What if we only consider F1 in Table 13?” All 11 languages pass.
+Russian questions work in the same conversation.
 
 The paper reader, **Tables → Compare rows**, PDF viewer and structured CLI comparisons work without a model key. Chromium is used for search. The CLI and reader can also open local PDFs or supported publisher links directly.
 
@@ -36,11 +41,16 @@ The paper reader, **Tables → Compare rows**, PDF viewer and structured CLI com
 
 | Goal | How to try it |
 |---|---|
+| Investigate a claim | Ask “Does retrieval-augmented generation reduce hallucinations?” Atlas searches and compares studies. |
 | Find literature | Ask “Find the BERT paper by Devlin et al. on arXiv.” Select a result or type “Open result 1.” |
 | Check a quotation | Ask “What fraction of tokens did the BERT authors select for masking? Quote the paper.” Open the cited passage on [page 4](https://arxiv.org/pdf/1810.04805#page=4). |
 | Find counterexamples | Select XTREME. Ask “In Tables 13–17, where is XLM-R strictly between mBERT and XLM?” Inspect the formula and click a score. |
 | Compare papers | Select XLM-R, then **Add paper** and choose XTREME. Use the XNLI question below. |
 | Inspect a trace | Open **Langfuse** beside a response. Select the model decision or the tool that produced the answer. |
+
+**Saved on this device** lists PDFs you or Atlas opened, including uploads and downloaded samples.
+**Try a sample** offers the remaining example downloads. Each sample moves into the saved list when opened.
+The publisher label distinguishes different editions of the same paper.
 
 The browser searches arXiv, Bing or DuckDuckGo in a fresh Playwright context. If a site presents a challenge, use **Open search in browser**, complete it there and paste the chosen paper link into Atlas. The [source resolver](src/atlas/sources.py) accepts arXiv IDs and selected academic HTTPS hosts. Upload a PDF for other publishers.
 
@@ -73,6 +83,17 @@ For an MCP client, start `uv run atlas mcp` over stdio with the web server runni
 
 ## How a question becomes an answer
 
+For a standalone scientific question, the [literature review](src/atlas/research.py) uses up to two queries.
+The model ranks titles and available abstracts. Atlas tries up to five candidates to read up to three distinct PDFs.
+It retrieves relevant passages, including the opening and conclusion when available.
+The model selects evidence by study and excerpt ID. A separate model call sees only the selected evidence when composing the answer.
+Atlas inserts the source text itself and checks numerical literals.
+When the model classifies every finding as indirect evidence, Atlas leaves the question open.
+This is a small sample of accessible papers. Inspect each passage to judge support for the interpretation.
+If the evidence falls short, the chat shows the search results and explains what happened.
+
+For questions about an open document, the workflow follows these steps.
+
 1. **Read the article.** The [PDF reader](src/atlas/pdf.py) extracts text, section headings and labeled numeric tables. It keeps coordinates so each score can be highlighted on the original page. SQLite stores the local library and conversation history.
 2. **Choose an action.** A [LangGraph workflow](src/atlas/agent.py) handles search, outline, passage retrieval, comparisons and clarifying questions. The planner uses the question, relevant dialogue history and a table inventory. The inventory includes labels and captions. The numerical arrays stay local.
 3. **Run the check.** For a [two-row claim](src/atlas/verify.py), Atlas tests `(left − right) op margin`. A counterexample settles a universal claim. A witness settles an existential one. Unresolved evidence gaps yield an insufficient verdict. A mean requires a single table and metric.
@@ -84,6 +105,9 @@ The reader handles text PDFs up to 30 MiB and 100 pages. The table parser target
 ## Langfuse and data handling
 
 The [Compose stack](compose.yaml) creates a local [Langfuse project](http://127.0.0.1:3106/project/research-atlas). Generated sign-in details are in `.atlas/langfuse.env` under `LANGFUSE_EMAIL` and `LANGFUSE_PASSWORD`. Keep this file with the persistent Docker volumes. Use `uv run python scripts/langfuse.py status` for container health and `uv run python scripts/langfuse.py down` to stop the stack. Set `ATLAS_TRACING=off` for sessions without tracing.
+
+With local credentials configured, Atlas checks the Langfuse health endpoint before each turn.
+If the service is offline, chat keeps working with local history. Tracing resumes for new turns when the service returns.
 
 One trace covers one user turn. To export the CLI example above, wait for the observations to appear in Langfuse and run the following command.
 
@@ -106,7 +130,8 @@ This tests reproducibility given the recorded interpretation. Review the formula
 ### What leaves the computer
 
 - The local service binds to loopback. `ATLAS_HOME` defaults to `.atlas` and holds the library, sessions and local configuration.
-- Chat sends user questions, document labels and, for text answers, retrieved excerpts to the configured model provider. Search sends queries to the chosen site.
+- Chat sends user questions, document labels and, for text answers, retrieved excerpts to the configured model provider.
+  A literature review also sends candidate titles and snippets to the model. Search sends queries to the chosen site.
 - Langfuse records questions, answers, model decisions, tool summaries, timings and token counts. Review those contents before sharing an export.
 
 ## Evaluate and test

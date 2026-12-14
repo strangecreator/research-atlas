@@ -158,8 +158,8 @@ async function ask(message) {
   try {
     await api('chat', { message, session_id: state.session })
     state.pending = ''
-    await refresh(true)
     state.papers = await api('papers')
+    await refresh(true)
   } catch (error) {
     state.pending = ''
     $('#question').value = message
@@ -317,6 +317,15 @@ async function click(button) {
     if (state.busy || state.running) return
     await add(id)
     return ask(question)
+  }
+
+  if (action === 'study') {
+    if (state.busy || state.running) return
+    const source = turn.studies[+id]
+    const scroll = $('#conversation').scrollTop
+    if (source.paper_id !== state.paper?.id) await choose(source.paper_id)
+    $('#conversation').scrollTop = scroll
+    return page(source.page)
   }
 
   if (action === 'review') {

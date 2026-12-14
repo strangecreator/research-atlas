@@ -122,3 +122,56 @@ async def test_mobile_library_and_search(tmp_path, agent):
         assert not await page.evaluate("document.documentElement.scrollWidth > innerWidth")
 
         await browser.close()
+
+
+@pytest.mark.browser
+async def test_question_finds_study_and_opens_cited_page(tmp_path, agent, paper):
+    agent.model.replies.extend(
+        [
+            {"action": "research", "query": "sentence embeddings"},
+            {"ids": [1]},
+            {"citations": [{"study": 1, "excerpt": 1}]},
+            {"answer": "They averaged representations.", "findings": [{"study": 1, "finding": "They used averaging.", "excerpt": 1}]},
+        ]
+    )
+
+    async with web(application(Settings(tmp_path), agent)) as url, async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        page = await browser.new_page(viewport={"width": 1180, "height": 720})
+        await page.goto(url + "/?session=research")
+        await expect(page.locator(".collection h3")).to_have_text(["Saved on this device1", "Try a sample3"])
+        await expect(page.locator(".collection").first).to_contain_text("arXiv")
+        await page.locator("#question").fill("Does averaging work for sentence vectors?")
+        await page.locator("#question").press("Enter")
+        await expect(page.locator(".reply")).to_have_text("They averaged representations.")
+        await expect(page.locator(".study q")).to_have_text(paper.pages[0])
+        await page.locator(".all-papers summary").click()
+        await expect(page.locator(".all-papers .hit")).to_have_count(1)
+        await page.route("**/api/papers/*/page/*", lambda route: route.fulfill(status=200, content_type="image/png", body=b""))
+        await page.locator(".study button").click()
+        await expect(page.locator("#page")).to_have_value("1")
+        await expect(page.locator("#document h2")).to_have_text(paper.title)
+
+        await browser.close()
+
+
+@pytest.mark.browser
+async def test_saved_sample_moves_out_of_suggestions(tmp_path, agent, paper):
+    import json
+
+    from atlas.sources import SAMPLES
+
+    paper.source = SAMPLES["bert"]
+    with agent.library.connect() as db:
+        db.execute("UPDATE papers SET summary=?, content=?", (json.dumps(paper.summary()), paper.model_dump_json()))
+
+    async with web(application(Settings(tmp_path), agent)) as url, async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        page = await browser.new_page()
+        await page.goto(url + "/?session=empty")
+        await expect(page.locator(".collection").first).to_contain_text("BERT")
+        await expect(page.locator(".collection").first).to_contain_text("ACL Anthology")
+        await expect(page.locator(".collection").last.locator(".catalog-row")).to_have_count(2)
+        await expect(page.locator(".collection").last).not_to_contain_text("BERT")
+
+        await browser.close()

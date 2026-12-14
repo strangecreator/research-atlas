@@ -9,17 +9,17 @@ import httpx
 from langgraph.graph import START, END, StateGraph
 from pydantic import ValidationError
 
-from . import report
+from . import report, research
 from .scan import select
 from .schema import Paper
 from .verify import verify
 from .library import Library
 from .settings import Settings
-from .tracing import TurnTrace, available
-from .search import BrowserSearch
 from .model import Model, ModelError
-from .sources import SAMPLES, FetchError, pdf_url, fetch_pdf
+from .tracing import TurnTrace, available
+from .search import BrowserSearch, SearchResults
 from .reading import READ, Reading, passages, citations
+from .sources import SAMPLES, FetchError, pdf_url, fetch_pdf
 from .planning import (
     PLAN,
     FILTER,
@@ -43,6 +43,10 @@ ALIASES = {
     "xlmr": r"\b(?:xlm-?r (?:paper|article)|(?:paper|article|стать\w*) (?:about |о |про )?xlm-?r)\b",
     "bert": r"\b(?:bert (?:paper|article)|(?:paper|article|стать\w*) (?:about |о |про )?bert)\b",
 }
+
+
+class InvalidDecision(ModelError):
+    """The provider responded, but its decision failed validation twice."""
 
 
 class State(TypedDict, total=False):
@@ -96,6 +100,7 @@ class Agent:
             "verify": self.compare,
             "scan": self.scan,
             "search": self.discover,
+            "research": self.research,
             "read": self.read,
             "outline": self.outline,
             "clarify": self.clarify,
@@ -167,7 +172,9 @@ class Agent:
                     return parsed
                 except ValueError as error:
                     if attempt:
-                        raise ModelError("The answer format was ambiguous. Ask about one paper or one comparison at a time.") from error
+                        raise InvalidDecision(
+                            "The answer format was ambiguous. Ask about one paper or one comparison at a time."
+                        ) from error
 
                     if isinstance(error, ValidationError):
                         issues = error.errors(include_input=False, include_context=False, include_url=False)
@@ -242,14 +249,113 @@ class Agent:
         answer = report.selection_report(selection, paper, reference, state["ru"])
         return {"response": {"answer": answer, "selection": selection.model_dump(mode="json")}}
 
-    async def discover(self, state: State):
-        plan = state["plan"]
+    async def search_for(self, state: State, query: str, name: str = "browser-search") -> SearchResults:
+        engine = state["plan"].engine
 
-        with state["trace"].step("browser-search", {"query": plan.query, "engine": plan.engine}) as step:
-            results = await self.search.search(plan.query, plan.engine)
+        with state["trace"].step(name, {"query": query, "engine": engine}) as step:
+            results = await self.search.search(query, engine)
             step.update(links=[hit.url for hit in results.hits], notice=results.notice)
 
-        return {"response": {"answer": report.search_report(results, state["ru"]), "search": results.model_dump()}}
+        return results
+
+    async def discover(self, state: State):
+        results = await self.search_for(state, state["plan"].query)
+        return {"response": {"answer": report.search_report(results, state["ru"]), "search": results.public()}}
+
+    async def research(self, state: State):
+        plan, trace, ru = state["plan"], state["trace"], state["ru"]
+        results = await self.search_for(state, plan.query)
+        queries = [plan.query]
+
+        if plan.alternative and plan.alternative.casefold() != plan.query.casefold() and not results.blocked:
+            extra = await self.search_for(state, plan.alternative, "broaden-search")
+            queries.append(plan.alternative)
+
+            if not results.hits:
+                results = extra
+            else:
+                seen = {h.url for h in results.hits}
+                results.hits.extend(h for h in extra.hits if h.url not in seen)
+
+        def incomplete(reason: str):
+            text = reason + "\n\n" + report.search_report(results, ru)
+            return {"response": {"answer": text, "summary": reason, "search": results.public(), "studies": []}}
+
+        if not results.hits:
+            return incomplete("Поиск не дал доступных статей." if ru else "I couldn't locate accessible papers for this question.")
+
+        context = {"question": state["message"], "queries": queries}
+
+        def rank(data):
+            ranking = research.Ranking.model_validate(data)
+            if any(not 1 <= i <= len(results.hits) for i in ranking.ids):
+                raise ValueError("Select IDs from the candidate list.")
+            return ranking
+
+        payload = dict(context, candidates=research.candidates(results))
+        try:
+            ranking = await self.generate(state, "choose-studies", research.RANK, payload, rank)
+        except InvalidDecision:
+            return incomplete(
+                "Не удалось отобрать статьи автоматически." if ru else "I couldn't select studies reliably from these results."
+            )
+
+        chosen = [results.hits[i - 1] for i in dict.fromkeys(ranking.ids)]
+
+        if not chosen:
+            return incomplete(
+                "Найденные статьи не отвечают на вопрос." if ru else "The search results don't directly address the question."
+            )
+
+        query = " ".join(queries)
+        with trace.step("read-studies", {"query": query, "links": [h.url for h in chosen]}) as step:
+            papers, failed = await research.read_papers(chosen, self.index)
+            step.update(papers=[p.summary() for p in papers], failed=failed)
+
+        if not papers:
+            return incomplete("Не удалось открыть выбранные PDF." if ru else "I found relevant papers but could not read their PDFs.")
+
+        studies = research.excerpts(papers, query)
+        review = None
+
+        try:
+            selected = await self.generate(
+                state,
+                "select-excerpts",
+                research.PICK,
+                dict(context, studies=studies),
+                lambda data: research.validate_evidence(data, studies),
+            )
+            sources = research.cited_passages(selected, studies)
+
+            if sources:
+                instructions = research.SYNTHESIZE
+                if ru:
+                    instructions += "\nПиши и answer, и каждое поле finding по-русски. Оставь названия методов и моделей в оригинале."
+
+                review = await self.generate(
+                    state,
+                    "review-evidence",
+                    instructions,
+                    dict(context, sources=sources),
+                    lambda data: research.validate_review(data, sources),
+                )
+        except InvalidDecision:
+            return incomplete("Не удалось проверить ссылки на цитаты." if ru else "I couldn't verify the citations for this answer.")
+
+        if not review or not review.findings:
+            return incomplete(
+                "В статьях недостаточно подтверждённых цитат." if ru else "I couldn't verify enough direct evidence in these PDFs."
+            )
+
+        with trace.step("cite-studies", {"count": len(review.findings)}) as step:
+            response = research.reviewed_answer(review, papers, studies, ru)
+            step.update(sources=[{"id": s["paper_id"], "page": s["page"]} for s in response["studies"]])
+
+        # "Open result 1" should also open the first citation in the conversation.
+        cited = [papers[item.study - 1].source for item in review.findings]
+        results.hits.sort(key=lambda hit: cited.index(hit.url) if hit.url in cited else len(cited))
+        return {"response": {**response, "search": results.public(), "read_count": len(papers), "queries": queries}}
 
     async def read(self, state: State):
         paper = state["paper"]

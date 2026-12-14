@@ -1,8 +1,12 @@
 import { esc, external, icon, samples } from './shared.js'
 
 function entry(paper, index) {
-  const size = paper.pages ? `${paper.pages} pp. · ${paper.tables} tables` : ''
-  const detail = [paper.author, size].filter(Boolean).join(' · ')
+  const tables = paper.tables === 1 ? '1 table' : `${paper.tables} tables`
+  const size = paper.pages ? `${paper.pages} pp. · ${tables}` : ''
+  const publishers = { 'arxiv.org': 'arXiv', 'aclanthology.org': 'ACL Anthology', 'proceedings.mlr.press': 'PMLR' }
+  const domain = paper.source ? new URL(paper.source).hostname : 'Uploaded PDF'
+  const host = publishers[domain] || domain
+  const detail = [paper.author, host, size].filter(Boolean).join(' · ')
   const colors = ['green', 'blue', 'orange']
   const badge = paper.short || 'PDF'
 
@@ -14,22 +18,23 @@ function entry(paper, index) {
     </button>`
 }
 
-function group(heading, papers) {
+function group(heading, description, papers) {
   if (!papers.length) return ''
 
   return `<section class="collection">
     <h3>${esc(heading)}<span>${papers.length}</span></h3>
+    <p class="library-note">${esc(description)}</p>
     ${papers.map(entry).join('')}
   </section>`
 }
 
 export function catalog(papers, modal = false) {
-  const samplePapers = samples.map(paper => ({ ...paper, ...papers.find(p => p.source === paper.source) }))
-  const otherPapers = papers.filter(p => !samples.some(s => s.source === p.source))
+  const saved = papers.map(paper => ({ ...samples.find(s => s.source === paper.source), ...paper }))
+  const suggestions = samples.filter(sample => !papers.some(p => p.source === sample.source))
 
   return `
     <div class="library-wrap">
-      ${modal ? '' : `<div class="eyebrow">${icon('books', 16)} Paper library</div><h2>Choose a paper</h2>`}
+      ${modal ? '' : `<div class="eyebrow">${icon('books', 16)} Paper library</div><h2>Find or open a paper</h2>`}
       <form class="find">
         <label class="find-input">
           ${icon('search', 19)}
@@ -47,8 +52,8 @@ export function catalog(papers, modal = false) {
       <button class="upload" data-action="upload">${icon('upload')} Upload a PDF <span>up to 30 MiB</span></button>
       <div class="found" aria-live="polite"></div>
       <div class="collections">
-        ${group('Your papers', otherPapers)}
-        ${group('Example papers', samplePapers)}
+        ${group('Saved on this device', 'PDFs you or Atlas opened. Select one to ask about it.', saved)}
+        ${group('Try a sample', 'Opening a sample saves the PDF on this device.', suggestions)}
       </div>
     </div>`
 }

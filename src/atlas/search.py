@@ -29,6 +29,7 @@ class Hit(BaseModel):
     title: str
     url: str
     detail: str
+    abstract: str = ""
 
 
 class SearchResults(BaseModel):
@@ -37,6 +38,10 @@ class SearchResults(BaseModel):
     link: str
     hits: list[Hit] = []
     notice: str = ""
+    blocked: bool = False
+
+    def public(self) -> dict:
+        return self.model_dump(exclude={"hits": {"__all__": {"abstract"}}, "blocked": True})
 
 
 def target(engine: Engine, href: str) -> str:
@@ -75,7 +80,9 @@ def parse_results(html: str, query: str, engine: Engine, link: str) -> SearchRes
         seen.add(url)
         name = title.get_text(strip=False)
         text = " ".join(detail.get_text(" ", strip=True).split()) if detail else ""
-        results.hits.append(Hit(title=" ".join(name.split())[:260], url=url, detail=text[:230]))
+        abstract = item.select_one(".abstract-full") if engine == "arxiv" else None
+        excerpt = " ".join(abstract.get_text(" ", strip=True).split()) if abstract else ""
+        results.hits.append(Hit(title=" ".join(name.split())[:260], url=url, detail=text[:230], abstract=excerpt[:800]))
 
     terms = set(re.findall(r"\w{3,}", query.lower()))
 
@@ -87,6 +94,7 @@ def parse_results(html: str, query: str, engine: Engine, link: str) -> SearchRes
 
     if not results.hits:
         if CHALLENGE.search(dom.get_text(" ", strip=True)) or dom.select_one('#captcha, form[action*="captcha"]'):
+            results.blocked = True
             results.notice = "The search engine needs human verification. Open the search, finish the challenge and paste a paper link."
         else:
             results.notice = "No matching PDF links from supported publishers. Try a shorter query, another engine or open the search."
@@ -100,7 +108,7 @@ class BrowserSearch:
 
     async def search(self, query: str, engine: Engine = "arxiv") -> SearchResults:
         query = " ".join(query.split())[:320]
-        terms = {"query": query, "searchtype": "all", "order": "-announced_date_first", "size": 50} if engine == "arxiv" else {"q": query}
+        terms = {"query": query, "searchtype": "all", "order": "", "size": 50} if engine == "arxiv" else {"q": query}
         link = SITES[engine][0] + "?" + urlencode(terms)
 
         async with self.slots, async_playwright() as playwright:
@@ -108,7 +116,11 @@ class BrowserSearch:
                 browser = await playwright.chromium.launch(headless=True)
             except Error:
                 return SearchResults(
-                    query=query, engine=engine, link=link, notice="Run 'uv run playwright install chromium' to search locally."
+                    query=query,
+                    engine=engine,
+                    link=link,
+                    blocked=True,
+                    notice="Run 'uv run playwright install chromium' to search locally.",
                 )
 
             try:

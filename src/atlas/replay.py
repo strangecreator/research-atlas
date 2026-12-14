@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx
 
-from . import report
+from . import report, research
 from .pdf import parse_pdf
 from .verify import verify
 from .library import Library
@@ -99,6 +99,21 @@ def compute(steps: dict, paper: Paper, other: Paper | None = None) -> tuple[str,
     return status, evidence
 
 
+def replay_review(steps: dict, papers: list[Paper]) -> dict:
+    root = steps["research-atlas"]
+    samples = research.excerpts(papers, steps["read-studies"]["input"]["query"])
+    selected = research.validate_evidence(steps["select-excerpts"]["output"], samples)
+    sources = research.cited_passages(selected, samples)
+    review = research.validate_review(steps["review-evidence"]["output"], sources)
+    evidence = research.reviewed_answer(review, papers, samples, report.russian(root["input"]))
+    sources = [{"id": s["paper_id"], "page": s["page"]} for s in evidence["studies"]]
+
+    check("Study count", len(sources), steps["cite-studies"]["input"]["count"])
+    check("Study pages", sources, steps["cite-studies"]["output"]["sources"])
+    check("Final answer", evidence["answer"], root["output"]["answer"])
+    return evidence
+
+
 async def replay_file(library: Library, path: Path, fetch: bool = False, output: Path | None = None):
     records, papers = [], {}
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -127,7 +142,14 @@ async def replay_file(library: Library, path: Path, fetch: bool = False, output:
 
             action = root["output"]["action"]
             clarification = steps.get("translate-condition", {}).get("output", {}).get("clarify")
-            if action in {"search", "clarify"} or (action == "scan" and clarification):
+            if action == "research" and "cite-studies" in steps:
+                studies = [await resolve(info) for info in steps["read-studies"]["output"]["papers"]]
+                evidence = replay_review(steps, studies)
+                records.append({"traceId": trace_id, "action": action, "replayed": True, "evidence": evidence})
+                print(f"{index:02}  Reproduced · research · {len(evidence['studies'])} cited studies")
+                continue
+
+            if action in {"search", "clarify", "research"} or (action == "scan" and clarification):
                 print(f"{index:02}  Recorded only · {action}")
                 records.append({"traceId": trace_id, "action": action, "replayed": False})
                 continue

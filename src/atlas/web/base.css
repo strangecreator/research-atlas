@@ -144,6 +144,15 @@ article li span { font-variant-numeric: tabular-nums }
 .reply { line-height: 1.64; white-space: pre-wrap }
 .reply strong { font-weight: 650 }
 .reply q { display: block; color: var(--secondary); line-height: 1.55; padding-left: 13px; border-left: 2px solid #aebfb4 }
+.review-label { margin-bottom: 8px }
+.study { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line) }
+.study button { width: 100%; text-align: left; color: var(--accent); align-items: start; justify-content: space-between; gap: 16px }
+.study button:hover b { text-decoration: underline; text-underline-offset: 3px }
+.study button span { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 13px }
+.study p { margin: 8px 0 }
+.study q { display: block; font-size: 14px; padding-left: 12px; color: var(--secondary); border-left: 2px solid #aebfb4 }
+article .all-papers { margin-top: 20px }
+article .all-papers summary { color: var(--accent); font-weight: 500 }
 article footer { margin-top: 18px; gap: 6px }
 article .bordered { font-size: 13px; color: var(--accent); padding: 7px 11px }
 .busy { padding-bottom: 18px; color: var(--accent); font-size: 14px }
@@ -171,6 +180,7 @@ article .bordered { font-size: 13px; color: var(--accent); padding: 7px 11px }
 .upload:hover { border-color: var(--accent); background: var(--warm) }
 .collection, .found:not(:empty) { margin-top: 34px }
 .collection h3, .results-heading h3 { color: var(--secondary); margin-bottom: 6px }
+.library-note { color: var(--muted); font-size: 13px; margin: 4px 0 }
 .collection h3 span { color: var(--muted); font-weight: 400 }
 .catalog-row, .hit { display: flex; width: 100%; text-align: left; gap: 17px; padding: 19px 6px; align-items: center; border-radius: 4px }
 .catalog-row + .catalog-row, .hit + .hit { border-top: 1px solid var(--line) }

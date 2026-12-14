@@ -155,7 +155,7 @@ def application(config: Settings | None = None, agent: Agent | None = None) -> F
 
     @app.post("/api/search")
     async def search(query: Query):
-        return await agent.search.search(query.query, query.engine)
+        return (await agent.search.search(query.query, query.engine)).public()
 
     @app.post("/api/chat")
     async def chat(question: Question):

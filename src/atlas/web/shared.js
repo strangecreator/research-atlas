@@ -98,6 +98,8 @@ export const samples = [
 
 export const steps = {
   'align-and-filter': 'Align and compare scores', 'inspect-reference': 'Read second paper', 'translate-condition': 'Translate condition',
+  'broaden-search': 'Search related terms', 'choose-studies': 'Select relevant studies', 'read-studies': 'Read study PDFs',
+  'select-excerpts': 'Select passages', 'review-evidence': 'Compare findings and check quotes', 'cite-studies': 'Link to cited pages',
   'open-paper': 'Open paper', 'inspect-paper': 'Read table labels', 'interpret-question': 'Interpret question',
   'verify-cells': 'Check paired values', 'retrieve-passages': 'Find passages', 'answer-from-passages': 'Read excerpts',
   'check-quotations': 'Validate quotes', 'browser-search': 'Search in browser', 'list-sections': 'Build outline',
