@@ -149,7 +149,7 @@ async def replay_file(library: Library, path: Path, fetch: bool = False, output:
                 print(f"{index:02}  Reproduced · research · {len(evidence['studies'])} cited studies")
                 continue
 
-            if action in {"search", "clarify", "research"} or (action == "scan" and clarification):
+            if action in {"search", "clarify", "research", "chat"} or (action == "scan" and clarification):
                 print(f"{index:02}  Recorded only · {action}")
                 records.append({"traceId": trace_id, "action": action, "replayed": False})
                 continue

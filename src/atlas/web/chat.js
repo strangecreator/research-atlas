@@ -53,20 +53,21 @@ function literature(turn) {
 export function answer(turn) {
   const second = turn.steps.reduce((total, step) => total + step.ms, 0) / 1000
   const actions = turn.result || turn.selection ? ['evidence', 'View evidence'] : turn.quotes?.length ? ['evidence', 'Show sources'] : ['outline', 'Outline']
-  const content = turn.studies ? literature(turn) : turn.search ? hits(turn.search, true) : `<div class="reply">${format(turn.answer)}</div>`
+  const text = turn.action === 'chat' ? esc(turn.answer) : format(turn.answer)
+  const content = turn.studies ? literature(turn) : turn.search ? hits(turn.search, true) : `<div class="reply">${text}</div>`
 
   return `
     <article data-turn="${turn.id}">
       ${userMessage(turn.message)}
       <header><img src="/assets/mark.svg" width="23" alt="">Research Atlas</header>
       <details>
-        <summary>${icon('right', 14)} ${turn.steps.length} steps · ${second.toFixed(1)} s</summary>
+        <summary>${icon('right', 14)} ${turn.steps.length} ${turn.steps.length === 1 ? 'step' : 'steps'} · ${second.toFixed(1)} s</summary>
         <ol>${turn.steps.map(step => `<li>${esc(steps[step.name] || step.name)} <span>${step.ms} ms</span></li>`).join('')}</ol>
         <small>${esc(turn.model)} · ${turn.usage.input} in / ${turn.usage.output} out</small>
       </details>
       ${content}
       <footer>
-        ${turn.paper_id && !turn.search ? `<button class="bordered" data-action="review" data-tab="${actions[0]}">
+        ${turn.paper_id && !turn.search && turn.action !== 'chat' ? `<button class="bordered" data-action="review" data-tab="${actions[0]}">
           ${icon(actions[0], 15)}${actions[1]}</button>` : ''}
         ${traceLink(turn)}
         <span class="spacer"></span>

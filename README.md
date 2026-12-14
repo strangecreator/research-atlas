@@ -40,6 +40,16 @@ Russian questions work in the same conversation.
 
 The paper reader, **Tables → Compare rows**, PDF viewer and structured CLI comparisons work without a model key. Chromium is used for search. The CLI and reader can also open local PDFs or supported publisher links directly.
 
+## Conversation memory
+
+Atlas stores exchanges in SQLite under the chat's session ID. It uses up to eight recent exchanges, including its own replies and questions.
+Long messages are shortened. The selected papers persist across reloads. **New chat** starts a separate conversation with the same PDF library.
+The terminal keeps context between calls using the same `--session` value. Harness uses a separate session for each conversation.
+
+Try asking “Which tools do you have?” and then “Which of those work across two papers?”
+For a comparison, ask “In Table 13, where does XLM-R beat mBERT by at least 5 F1 points?” and follow up with “What if the margin is 10?”
+Atlas reuses the rows and metric for the same paper selection, then checks the new condition against the table.
+
 ## Work with papers
 
 | Goal | How to try it |
@@ -128,12 +138,13 @@ uv run atlas replay .atlas/review/Langfuse.json --fetch --output .atlas/recovere
 
 Replay reads the original PDFs from the local library. The optional `--fetch` flag allows downloads of missing papers from supported publishers. The command checks each PDF's content ID, extracts the data again, executes the saved tool inputs and checks the result and final answer against the trace. The optional output file includes every recovered comparison and quotation. Use a new filename on each run.
 
-This tests reproducibility given the recorded interpretation. Review the formula and research context to judge that interpretation. Search rankings and requests for clarification remain recorded observations.
+This tests reproducibility given the recorded interpretation. Review the formula and research context to judge that interpretation.
+Conversation replies, search rankings and requests for clarification remain recorded observations.
 
 ### What leaves the computer
 
 - The local service binds to loopback. `ATLAS_HOME` defaults to `.atlas` and holds the library, sessions and local configuration.
-- Chat sends user questions, document labels and, for text answers, retrieved excerpts to the configured model provider.
+- Chat sends the question, recent dialogue, document labels and, for text answers, retrieved excerpts to the configured model provider.
   A literature review also sends candidate titles and snippets to the model. Search sends queries to the chosen site.
 - Langfuse records questions, answers, model decisions, tool summaries, timings and token counts. Review those contents before sharing an export.
 

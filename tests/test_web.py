@@ -175,3 +175,38 @@ async def test_saved_sample_moves_out_of_suggestions(tmp_path, agent, paper):
         await expect(page.locator(".collection").last).not_to_contain_text("BERT")
 
         await browser.close()
+
+
+@pytest.mark.browser
+async def test_chat_context_survives_reload_and_resets_on_new_chat(tmp_path, agent):
+    agent.model.replies.extend(
+        [
+            {"action": "clarify", "question": "Do you mean my capabilities?"},
+            {"action": "chat", "answer": "I can use search_papers to find a paper."},
+            {"action": "chat", "answer": "This chat is new."},
+        ]
+    )
+
+    async with web(application(Settings(tmp_path), agent)) as url, async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        page = await browser.new_page()
+        await page.goto(url + "/?session=tools")
+        await expect(page.locator("#welcome")).to_be_visible()
+
+        async def send(message, expected):
+            await page.locator("#question").fill(message)
+            await page.locator("#question").press("Enter")
+            await expect(page.locator(".reply").last).to_have_text(expected)
+
+        await send("Which tools do you have?", "Do you mean my capabilities?")
+        await page.reload()
+        await expect(page.locator(".reply")).to_have_count(1)
+        await send("Yes, capabilities", "I can use search_papers to find a paper.")
+        assert agent.model.requests[-1]["dialogue"][0]["assistant"] == "Do you mean my capabilities?"
+        await expect(page.locator("article").last.locator("summary")).to_contain_text("1 step ·")
+
+        await page.locator('[data-action="new"]').click()
+        await expect(page.locator("#welcome")).to_be_visible()
+        await send("What did we discuss?", "This chat is new.")
+        assert "dialogue" not in agent.model.requests[-1]
+        await browser.close()

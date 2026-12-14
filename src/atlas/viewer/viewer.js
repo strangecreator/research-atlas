@@ -19,6 +19,7 @@ const title = span => ({
   scan: local('Filter results', 'Отбор результатов'),
   search: local('Literature search', 'Поиск статей'),
   research: local('Literature review', 'Обзор исследований'),
+  chat: local('Conversation', 'Диалог'),
   clarify: local('Clarification', 'Уточнение'),
   outline: local('Paper outline', 'Структура статьи'),
 })[span.output?.action] || span.name
