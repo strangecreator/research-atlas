@@ -209,6 +209,8 @@ The benchmark covers tables from BERT, XLM-R, and XTREME. An answer earns one po
 | DeepSeek V4 Pro, single prompt | 5/16 | 3/10 |
 | Claude Opus 5.5, single prompt | 15/16 | 10/10 |
 
+<sub>(Evaluation conducted by Codex)</sub>
+
 The table shows the **first run on each set**. The original set covers 10 tables. The transfer set covers 6 other tables from the same papers.
 The single-prompt models received the relevant tables and values. Atlas selected rows and columns and ran the calculations locally.
 
