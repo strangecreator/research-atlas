@@ -94,6 +94,29 @@ Seven of the 15 languages meet the condition.
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    Web[Web reader] --> API[FastAPI service]
+    Harness[DeepSeek Harness] --> API
+    MCP[MCP server] --> API
+    API -->|Chat| Agent[LangGraph agent]
+    API -->|Paper access| Library[SQLite library]
+    CLI[Atlas CLI] --> Agent
+    Agent --> Plan[Query planner]
+    Agent --> Library
+    Library --> PDF[PDF parser]
+    Agent <-->|Chat completions| Model[Model provider]
+    Agent --> Trace[Langfuse traces]
+    Trace --> Replay[Export and replay]
+    Plan --> Review[Literature review]
+    Plan --> Read[Passage retrieval]
+    Plan --> Verify[Table verifier]
+    Review --> Search[Playwright search]
+    Review --> Quotes[Citation checks]
+    Read --> Quotes
+    Verify --> Formula[Formula evaluation]
+```
+
 The [LangGraph workflow](src/atlas/agent.py) routes each question using the chat history and selected papers.
 For numerical claims, the model chooses the rows, metrics, and comparison. Python computes the result locally from the PDF cells.
 
